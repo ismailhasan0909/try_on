@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Real Virtual Try-On (VTON) - Advanced</title>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    .header {
+      text-align: center;
+      color: white;
+      margin-bottom: 30px;
+    }
+
+    .header h1 {
+      font-size: 36px;
+      margin-bottom: 10px;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+
+    .header p {
+      opacity: 0.9;
+      font-size: 14px;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 1200px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: white;
+      border-radius: 12px;
+      padding: 25px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .panel-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #667eea;
+    }
+
+    .upload-box {
+      border: 3px dashed #667eea;
+      border-radius: 8px;
+      padding: 30px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      margin-bottom: 15px;
+      background: #f9f9f9;
+    }
+
+    .upload-box:hover {
+      border-color: #764ba2;
+      background: #f0f0f0;
+    }
+
+    .upload-box input {
+      display: none;
+    }
+
+    .upload-icon {
+      font-size: 40px;
+      margin-bottom: 10px;
+    }
+
+    .upload-text {
+      color: #333;
+      font-weight: 500;
+      margin-bottom: 5px;
+    }
+
+    .upload-hint {
+      color: #999;
+      font-size: 12px;
+    }
+
+    .image-preview {
+      width: 100%;
+      max-height: 250px;
+      background: #f5f5f5;
+      border-radius: 6px;
+      overflow: hidden;
+      display: none;
+      margin-bottom: 10px;
+    }
+
+    .image-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .status {
+      padding: 12px;
+      border-radius: 4px;
+      font-size: 14px;
+      margin: 10px 0;
+    }
+
+    .status.success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+
+    .status.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+
+    .status.info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border: 1px solid #bee5eb;
+    }
+
+    button {
+      background: #667eea;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 16px;
+      margin-top: 10px;
+      width: 100%;
+      transition: background 0.3s;
+    }
+
+    button:hover:not(:disabled) {
+      background: #5568d3;
+    }
+
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+      margin: 20px 0;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .control-group label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    .control-group input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+    }
+
+    .control-value {
+      font-size: 12px;
+      color: #999;
+      margin-top: 4px;
+    }
+
+    .result-canvas {
+      width: 100%;
+      max-height: 600px;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+      display: none;
+      margin: 20px 0;
+    }
+
+    .loading-indicator {
+      display: none;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .spinner {
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #667eea;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: #eee;
+      border-radius: 3px;
+      overflow: hidden;
+      margin: 15px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #667eea, #764ba2);
+      width: 0%;
+      transition: width 0.3s;
+    }
+
+    .progress-text {
+      font-size: 12px;
+      color: #666;
+      text-align: center;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin: 20px 0;
+      border-bottom: 2px solid #eee;
+    }
+
+    .tab {
+      padding: 12px 20px;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: #666;
+      font-weight: 500;
+      border-bottom: 3px solid transparent;
+      transition: all 0.3s;
+    }
+
+    .tab:hover {
+      color: #667eea;
+    }
+
+    .tab.active {
+      color: #667eea;
+      border-bottom-color: #667eea;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    .metrics-display {
+      font-size: 12px;
+      line-height: 1.8;
+      color: #666;
+    }
+
+    .metrics-display strong {
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>👗 Real Virtual Try-On (VTON)</h1>
+      <p>Analyze body • Extract dress • Apply with precision</p>
+    </div>
+
+    <div class="main-grid">
+      <!-- Body Upload -->
+      <div class="panel">
+        <div class="panel-title">👤 Body Image</div>
+        <div class="upload-box" id="bodyUploadBox">
+          <div class="upload-icon">📸</div>
+          <div class="upload-text">Click to upload body photo</div>
+          <div class="upload-hint">PNG, JPG, or GIF • Max 10MB</div>
+          <input type="file" id="bodyInput" accept="image/*">
+        </div>
+        <div id="bodyPreview" class="image-preview">
+          <img id="bodyImg" alt="Body preview">
+        </div>
+        <div id="bodyStatus"></div>
+      </div>
+
+      <!-- Dress Upload -->
+      <div class="panel">
+        <div class="panel-title">👗 Dress Image</div>
+        <div class="upload-box" id="dressUploadBox">
+          <div class="upload-icon">👗</div>
+          <div class="upload-text">Click to upload dress image</div>
+          <div class="upload-hint">PNG, JPG, or GIF • Max 10MB</div>
+          <input type="file" id="dressInput" accept="image/*">
+        </div>
+        <div id="dressPreview" class="image-preview">
+          <img id="dressImg" alt="Dress preview">
+        </div>
+        <div id="dressStatus"></div>
+      </div>
+    </div>
+
+    <!-- Result Panel -->
+    <div class="panel">
+      <div class="panel-title">✨ Real Try-On Result</div>
+
+      <button id="generateBtn" disabled>🚀 Generate Real Try-On</button>
+      <button id="resetBtn">🔄 Reset</button>
+
+      <div id="mainStatus"></div>
+
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-text" id="progressText"></div>
+
+      <div id="loadingIndicator" class="loading-indicator">
+        <div class="spinner"></div>
+        <p>Processing...</p>
+      </div>
+
+      <canvas id="resultCanvas" class="result-canvas"></canvas>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="result">Result</button>
+        <button class="tab" data-tab="metrics">Metrics</button>
+        <button class="tab" data-tab="debug">Debug</button>
+      </div>
+
+      <div id="resultTab" class="tab-content active">
+        <button id="downloadBtn">⬇️ Download Result</button>
+      </div>
+
+      <div id="metricsTab" class="tab-content">
+        <div id="metricsContent" class="metrics-display"></div>
+      </div>
+
+      <div id="debugTab" class="tab-content">
+        <button onclick="toggleDebugOverlay()">Toggle Landmarks</button>
+        <canvas id="debugCanvas" class="result-canvas" style="margin-top: 10px;"></canvas>
+      </div>
+    </div>
+
+    <!-- Fine-Tuning Controls -->
+    <div class="panel" id="controlsPanel" style="display: none;">
+      <div class="panel-title">🎯 Fine-Tune Placement</div>
+      
+      <div class="controls-grid">
+        <div class="control-group">
+          <label>Position X</label>
+          <input type="range" id="offsetX" min="-100" max="100" value="0">
+          <div class="control-value" id="offsetXValue">0px</div>
+        </div>
+        <div class="control-group">
+          <label>Position Y</label>
+          <input type="range" id="offsetY" min="-100" max="100" value="0">
+          <div class="control-value" id="offsetYValue">0px</div>
+        </div>
+        <div class="control-group">
+          <label>Scale Width</label>
+          <input type="range" id="scaleWidth" min="50" max="200" value="100">
+          <div class="control-value" id="scaleWidthValue">100%</div>
+        </div>
+        <div class="control-group">
+          <label>Scale Height</label>
+          <input type="range" id="scaleHeight" min="50" max="200" value="100">
+          <div class="control-value" id="scaleHeightValue">100%</div>
+        </div>
+        <div class="control-group">
+          <label>Rotation</label>
+          <input type="range" id="rotation" min="-45" max="45" value="0">
+          <div class="control-value" id="rotationValue">0°</div>
+        </div>
+        <div class="control-group">
+          <label>Opacity</label>
+          <input type="range" id="opacity" min="0" max="100" value="95">
+          <div class="control-value" id="opacityValue">95%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Services -->
+  <script src="/services/poseDetectionService.js"></script>
+  <script src="/services/dressExtractionService.js"></script>
+  <script src="/services/smartGarmentPlacementService.js"></script>
+  <script src="/services/advancedRenderService.js"></script>
+  <script src="/services/realVTONOrchestrator.js"></script>
+
+  <script>
+    let orchestrator = null;
+    let debugOverlayVisible = false;
+
+    const state = {
+      bodyImage: null,
+      dressImage: null,
+      isReady: false,
+      isProcessing: false
+    };
+
+    // Get all UI elements
+    const bodyInput = document.getElementById('bodyInput');
+    const dressInput = document.getElementById('dressInput');
+    const bodyUploadBox = document.getElementById('bodyUploadBox');
+    const dressUploadBox = document.getElementById('dressUploadBox');
+    const generateBtn = document.getElementById('generateBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const resultCanvas = document.getElementById('resultCanvas');
+    const debugCanvas = document.getElementById('debugCanvas');
+    const mainStatus = document.getElementById('mainStatus');
+    const loadingIndicator = document.getElementById('loadingIndicator');
+    const controlsPanel = document.getElementById('controlsPanel');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+
+    const controls = {
+      offsetX: document.getElementById('offsetX'),
+      offsetY: document.getElementById('offsetY'),
+      scaleWidth: document.getElementById('scaleWidth'),
+      scaleHeight: document.getElementById('scaleHeight'),
+      rotation: document.getElementById('rotation'),
+      opacity: document.getElementById('opacity')
+    };
+
+    const valueDisplays = {
+      offsetX: document.getElementById('offsetXValue'),
+      offsetY: document.getElementById('offsetYValue'),
+      scaleWidth: document.getElementById('scaleWidthValue'),
+      scaleHeight: document.getElementById('scaleHeightValue'),
+      rotation: document.getElementById('rotationValue'),
+      opacity: document.getElementById('opacityValue')
+    };
+
+    // Initialize
+    window.addEventListener('load', async () => {
+      showStatus('Initializing Real VTON system...', 'info');
+
+      try {
+        // Wait for MediaPipe
+        let attempts = 0;
+        const maxAttempts = 100;
+        while (!window.Pose && attempts < maxAttempts) {
+          await new Promise(resolve => setTimeout(resolve, 500));
+          attempts++;
+        }
+
+        if (!window.Pose) {
+          throw new Error('MediaPipe Pose library failed to load');
+        }
+
+        orchestrator = new RealVTONOrchestrator();
+        const initialized = await orchestrator.initialize(resultCanvas);
+
+        if (initialized) {
+          showStatus('✓ Real VTON system ready!', 'success');
+        } else {
+          showStatus('✗ Failed to initialize', 'error');
+        }
+
+        setupEventListeners();
+      } catch (error) {
+        showStatus('Error: ' + error.message, 'error');
+        console.error(error);
+      }
+    });
+
+    function setupEventListeners() {
+      bodyUploadBox.addEventListener('click', () => bodyInput.click());
+      dressUploadBox.addEventListener('click', () => dressInput.click());
+
+      bodyInput.addEventListener('change', handleBodyUpload);
+      dressInput.addEventListener('change', handleDressUpload);
+
+      generateBtn.addEventListener('click', generateTryOn);
+      resetBtn.addEventListener('click', resetAll);
+      downloadBtn.addEventListener('click', downloadResult);
+
+      // Fine-tuning controls
+      Object.keys(controls).forEach(key => {
+        controls[key].addEventListener('input', (e) => {
+          updateControlValue(key, e.target.value);
+          if (orchestrator && orchestrator.state.placement) {
+            updatePlacement();
+          }
+        });
+      });
+
+      // Tabs
+      document.querySelectorAll('.tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          const tabName = tab.dataset.tab;
+          switchTab(tabName);
+        });
+      });
+
+      // Event listeners for orchestrator
+      if (orchestrator) {
+        orchestrator.on('onProgress', (data) => {
+          updateProgress(data);
+        });
+
+        orchestrator.on('onError', (data) => {
+          showStatus(data.message, 'error');
+        });
+      }
+    }
+
+    function handleBodyUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          state.bodyImage = img;
+          document.getElementById('bodyImg').src = img.src;
+          document.getElementById('bodyPreview').style.display = 'block';
+          document.getElementById('bodyStatus').innerHTML = 
+            `<div class="status success">✓ Loaded (${img.width}×${img.height})</div>`;
+          checkReadiness();
+          if (orchestrator) orchestrator.loadBodyImage(img);
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleDressUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          state.dressImage = img;
+          document.getElementById('dressImg').src = img.src;
+          document.getElementById('dressPreview').style.display = 'block';
+          document.getElementById('dressStatus').innerHTML = 
+            `<div class="status success">✓ Loaded (${img.width}×${img.height})</div>`;
+          checkReadiness();
+          if (orchestrator) orchestrator.loadDressImage(img);
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function checkReadiness() {
+      state.isReady = state.bodyImage && state.dressImage;
+      generateBtn.disabled = !state.isReady;
+    }
+
+    async function generateTryOn() {
+      if (!state.isReady) {
+        showStatus('Please upload both images', 'error');
+        return;
+      }
+
+      state.isProcessing = true;
+      generateBtn.disabled = true;
+      loadingIndicator.style.display = 'block';
+      mainStatus.innerHTML = '';
+      controlsPanel.style.display = 'block';
+      resultCanvas.style.display = 'none';
+
+      try {
+        const result = await orchestrator.executeTryOn({
+          fitType: 'fitted'
+        });
+
+        if (result.success) {
+          resultCanvas.style.display = 'block';
+          showStatus('✓ Try-on generated successfully!', 'success');
+          displayMetrics();
+        } else {
+          showStatus('Error: ' + result.message, 'error');
+        }
+      } catch (error) {
+        showStatus('Error: ' + error.message, 'error');
+        console.error(error);
+      } finally {
+        state.isProcessing = false;
+        generateBtn.disabled = false;
+        loadingIndicator.style.display = 'none';
+      }
+    }
+
+    function updateProgress(data) {
+      const progress = (data.step / 5) * 100;
+      progressFill.style.width = progress + '%';
+      progressText.textContent = `Step ${data.step}/5: ${data.message}`;
+    }
+
+    function updateControlValue(key, value) {
+      const suffixes = {
+        offsetX: 'px',
+        offsetY: 'px',
+        scaleWidth: '%',
+        scaleHeight: '%',
+        rotation: '°',
+        opacity: '%'
+      };
+      valueDisplays[key].textContent = value + (suffixes[key] || '');
+    }
+
+    function updatePlacement() {
+      orchestrator.updatePlacement({
+        offsetX: parseInt(controls.offsetX.value),
+        offsetY: parseInt(controls.offsetY.value),
+        scaleWidth: parseInt(controls.scaleWidth.value),
+        scaleHeight: parseInt(controls.scaleHeight.value),
+        rotation: parseInt(controls.rotation.value),
+        opacity: parseInt(controls.opacity.value)
+      });
+    }
+
+    function displayMetrics() {
+      const metrics = orchestrator.getMetrics();
+      if (!metrics) return;
+
+      const html = `
+        <strong>Body Metrics:</strong><br>
+        Shoulder Width: ${metrics.shoulderWidth.toFixed(1)}px<br>
+        Hip Width: ${metrics.hipWidth.toFixed(1)}px<br>
+        Torso Height: ${metrics.torsoHeight.toFixed(1)}px<br>
+        Shoulder Angle: ${metrics.shoulderAngle.toFixed(1)}°<br>
+        Confidence: ${(metrics.confidence * 100).toFixed(1)}%<br>
+        <br>
+        <strong>Dress Placement:</strong><br>
+        X: ${orchestrator.getPlacement().x.toFixed(0)}px<br>
+        Y: ${orchestrator.getPlacement().y.toFixed(0)}px<br>
+        Width: ${orchestrator.getPlacement().width.toFixed(0)}px<br>
+        Height: ${orchestrator.getPlacement().height.toFixed(0)}px<br>
+        Rotation: ${orchestrator.getPlacement().rotation.toFixed(1)}°
+      `;
+      document.getElementById('metricsContent').innerHTML = html;
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+      document.getElementById(tabName + 'Tab').classList.add('active');
+    }
+
+    function toggleDebugOverlay() {
+      debugOverlayVisible = !debugOverlayVisible;
+      if (debugOverlayVisible && orchestrator && orchestrator.state.bodyKeypoints) {
+        drawDebugOverlay();
+      }
+    }
+
+    function drawDebugOverlay() {
+      if (!debugCanvas || !orchestrator.state.bodyKeypoints) return;
+      debugCanvas.style.display = 'block';
+      // Copy main canvas
+      debugCanvas.width = resultCanvas.width;
+      debugCanvas.height = resultCanvas.height;
+      const ctx = debugCanvas.getContext('2d');
+      ctx.drawImage(resultCanvas, 0, 0);
+    }
+
+    function downloadResult() {
+      const link = document.createElement('a');
+      link.href = orchestrator.exportResult('high');
+      link.download = 'vton-result-' + Date.now() + '.png';
+      link.click();
+    }
+
+    function resetAll() {
+      state.bodyImage = null;
+      state.dressImage = null;
+      state.isReady = false;
+      state.isProcessing = false;
+
+      document.getElementById('bodyInput').value = '';
+      document.getElementById('dressInput').value = '';
+      document.getElementById('bodyPreview').style.display = 'none';
+      document.getElementById('dressPreview').style.display = 'none';
+      document.getElementById('bodyStatus').innerHTML = '';
+      document.getElementById('dressStatus').innerHTML = '';
+
+      resultCanvas.style.display = 'none';
+      controlsPanel.style.display = 'none';
+      mainStatus.innerHTML = '';
+      progressFill.style.width = '0%';
+      progressText.textContent = '';
+
+      if (orchestrator) orchestrator.reset();
+
+      generateBtn.disabled = true;
+      showStatus('Ready for new try-on', 'info');
+    }
+
+    function showStatus(message, type) {
+      const statusClass = `status ${type}`;
+      mainStatus.innerHTML = `<div class="${statusClass}">${message}</div>`;
+    }
+  </script>
+</body>
+</html>

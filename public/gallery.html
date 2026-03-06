@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dress Gallery</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .gallery-container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .gallery-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+      padding-bottom: 20px;
+      border-bottom: 2px solid #eee;
+    }
+
+    .gallery-header h1 {
+      margin: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 30px;
+    }
+
+    .search-box input {
+      flex: 1;
+      padding: 12px 15px;
+      border: 2px solid #ddd;
+      border-radius: 5px;
+      font-size: 16px;
+      transition: border-color 0.3s;
+    }
+
+    .search-box input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .search-box button {
+      padding: 12px 25px;
+      background: #667eea;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.3s;
+    }
+
+    .search-box button:hover {
+      background: #5568d3;
+    }
+
+    .filters-section {
+      background: #f9f9f9;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 30px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .filter-group label {
+      font-weight: 600;
+      margin-bottom: 10px;
+      color: #333;
+      font-size: 14px;
+    }
+
+    .filter-group select,
+    .filter-group input {
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+
+    .filter-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-chip {
+      padding: 6px 12px;
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.3s;
+    }
+
+    .filter-chip:hover,
+    .filter-chip.active {
+      background: #667eea;
+      color: white;
+      border-color: #667eea;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+
+    .dress-card {
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      transition: transform 0.3s, box-shadow 0.3s;
+      cursor: pointer;
+    }
+
+    .dress-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
+    }
+
+    .dress-card.featured {
+      border: 2px solid #667eea;
+    }
+
+    .dress-image {
+      width: 100%;
+      height: 300px;
+      background: #f0f0f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 60px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .dress-image img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .dress-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: #667eea;
+      color: white;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .dress-badge.featured {
+      background: #ffa940;
+    }
+
+    .dress-info {
+      padding: 15px;
+    }
+
+    .dress-category {
+      font-size: 12px;
+      color: #999;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 5px;
+    }
+
+    .dress-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 8px;
+      line-height: 1.3;
+    }
+
+    .dress-details {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 13px;
+      color: #666;
+    }
+
+    .dress-price {
+      font-size: 18px;
+      font-weight: 700;
+      color: #667eea;
+      margin-bottom: 10px;
+    }
+
+    .dress-rating {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+
+    .stars {
+      color: #ffd700;
+    }
+
+    .dress-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .dress-actions button {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      transition: all 0.3s;
+    }
+
+    .btn-view {
+      background: white;
+      color: #667eea;
+      border: 1px solid #667eea;
+    }
+
+    .btn-view:hover {
+      background: #f0f5ff;
+    }
+
+    .btn-tryon {
+      background: #667eea;
+      color: white;
+    }
+
+    .btn-tryon:hover {
+      background: #5568d3;
+    }
+
+    .pagination {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 40px;
+    }
+
+    .pagination button,
+    .pagination span {
+      padding: 10px 15px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .pagination button:hover {
+      background: #667eea;
+      color: white;
+      border-color: #667eea;
+    }
+
+    .pagination .active {
+      background: #667eea;
+      color: white;
+      border-color: #667eea;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #999;
+    }
+
+    .empty-state h2 {
+      margin-bottom: 10px;
+      color: #666;
+    }
+
+    .featured-section {
+      margin-bottom: 40px;
+    }
+
+    .section-title {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 20px;
+      color: #333;
+    }
+
+    .featured-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: #999;
+    }
+
+    .loading-spinner {
+      width: 40px;
+      height: 40px;
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #667eea;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 20px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .back-button {
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 768px) {
+      .gallery-grid {
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      }
+
+      .filters-section {
+        grid-template-columns: 1fr;
+      }
+
+      .search-box {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="gallery-container">
+    <div class="gallery-header">
+      <h1>👗 Dress Gallery</h1>
+      <div class="header-actions">
+        <a href="/dashboard" class="btn btn-secondary">Back to Dashboard</a>
+      </div>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Search for dresses...">
+      <button onclick="searchDresses()">Search</button>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters-section">
+      <div class="filter-group">
+        <label>Category</label>
+        <select id="categoryFilter" onchange="applyFilters()">
+          <option value="">All Categories</option>
+          <option value="Casual">Casual</option>
+          <option value="Party">Party</option>
+          <option value="Wedding">Wedding</option>
+          <option value="Ethnic">Ethnic</option>
+          <option value="Formal">Formal</option>
+          <option value="Designer">Designer</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label>Color</label>
+        <div class="filter-options" id="colorFilter">
+          <span class="filter-chip" data-value="Red" onclick="toggleFilter(this, 'color')">Red</span>
+          <span class="filter-chip" data-value="Blue" onclick="toggleFilter(this, 'color')">Blue</span>
+          <span class="filter-chip" data-value="Black" onclick="toggleFilter(this, 'color')">Black</span>
+          <span class="filter-chip" data-value="White" onclick="toggleFilter(this, 'color')">White</span>
+          <span class="filter-chip" data-value="Green" onclick="toggleFilter(this, 'color')">Green</span>
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <label>Size</label>
+        <div class="filter-options" id="sizeFilter">
+          <span class="filter-chip" data-value="XS" onclick="toggleFilter(this, 'size')">XS</span>
+          <span class="filter-chip" data-value="S" onclick="toggleFilter(this, 'size')">S</span>
+          <span class="filter-chip" data-value="M" onclick="toggleFilter(this, 'size')">M</span>
+          <span class="filter-chip" data-value="L" onclick="toggleFilter(this, 'size')">L</span>
+          <span class="filter-chip" data-value="XL" onclick="toggleFilter(this, 'size')">XL</span>
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <label>Price Range</label>
+        <input type="range" id="priceFilter" min="0" max="1000" step="50" oninput="applyFilters()">
+        <span id="priceValue">$0 - $1000</span>
+      </div>
+    </div>
+
+    <!-- Featured Section -->
+    <div class="featured-section" id="featuredSection" style="display: none;">
+      <h2 class="section-title">✨ Featured Dresses</h2>
+      <div class="featured-grid" id="featuredGrid"></div>
+    </div>
+
+    <!-- Gallery Grid -->
+    <div id="loadingState" class="loading">
+      <div class="loading-spinner"></div>
+      <p>Loading dresses...</p>
+    </div>
+
+    <div class="gallery-grid" id="galleryGrid" style="display: none;"></div>
+
+    <div id="emptyState" class="empty-state" style="display: none;">
+      <h2>No dresses found</h2>
+      <p>Try adjusting your filters</p>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination" id="paginationContainer" style="display: none;"></div>
+  </div>
+
+  <script>
+    let currentPage = 1;
+    let selectedFilters = {
+      category: '',
+      colors: [],
+      sizes: [],
+      maxPrice: 1000,
+      search: ''
+    };
+
+    const token = localStorage.getItem('token');
+
+    // Load featured dresses on page load
+    async function loadFeaturedDresses() {
+      try {
+        const response = await fetch('/api/dresses/featured');
+        const data = await response.json();
+
+        if (data.success && data.dresses.length > 0) {
+          displayFeaturedDresses(data.dresses);
+        }
+      } catch (error) {
+        console.error('Error loading featured dresses:', error);
+      }
+    }
+
+    function displayFeaturedDresses(dresses) {
+      const container = document.getElementById('featuredGrid');
+      container.innerHTML = dresses.map(dress => createDressCard(dress)).join('');
+      document.getElementById('featuredSection').style.display = 'block';
+    }
+
+    // Load dresses with filters
+    async function loadDresses(page = 1) {
+      const container = document.getElementById('galleryGrid');
+      document.getElementById('loadingState').style.display = 'block';
+      container.style.display = 'none';
+
+      const params = new URLSearchParams({
+        page,
+        limit: 12,
+        ...(selectedFilters.category && { category: selectedFilters.category }),
+        ...(selectedFilters.maxPrice && { maxPrice: selectedFilters.maxPrice }),
+        ...(selectedFilters.search && { search: selectedFilters.search })
+      });
+
+      if (selectedFilters.colors.length > 0) {
+        params.append('color', selectedFilters.colors[0]);
+      }
+      if (selectedFilters.sizes.length > 0) {
+        params.append('size', selectedFilters.sizes[0]);
+      }
+
+      try {
+        const response = await fetch(`/api/dresses?${params}`);
+        const data = await response.json();
+
+        document.getElementById('loadingState').style.display = 'none';
+
+        if (data.success && data.dresses.length > 0) {
+          displayDresses(data.dresses);
+          displayPagination(data.pages, page);
+          document.getElementById('emptyState').style.display = 'none';
+        } else {
+          container.style.display = 'none';
+          document.getElementById('emptyState').style.display = 'block';
+          document.getElementById('paginationContainer').style.display = 'none';
+        }
+      } catch (error) {
+        console.error('Error loading dresses:', error);
+        document.getElementById('loadingState').style.display = 'none';
+        document.getElementById('emptyState').style.display = 'block';
+      }
+    }
+
+    function displayDresses(dresses) {
+      const container = document.getElementById('galleryGrid');
+      container.innerHTML = dresses.map(dress => createDressCard(dress)).join('');
+      container.style.display = 'grid';
+    }
+
+    function createDressCard(dress) {
+      const featured = dress.featured ? 'featured' : '';
+      const badge = dress.featured ? '<span class="dress-badge featured">Featured</span>' : '';
+      const stars = '★'.repeat(Math.floor(dress.rating)) + '☆'.repeat(5 - Math.floor(dress.rating));
+
+      return `
+        <div class="dress-card ${featured}">
+          <div class="dress-image">
+            ${dress.image || '👗'}
+            ${badge}
+          </div>
+          <div class="dress-info">
+            <div class="dress-category">${dress.category}</div>
+            <div class="dress-name">${dress.name}</div>
+            <div class="dress-details">
+              <span>${dress.style}</span>
+              <span>${dress.fabric}</span>
+            </div>
+            <div class="dress-price">$${dress.price}</div>
+            <div class="dress-rating">
+              <span class="stars">${stars}</span>
+              <span>${dress.reviews} reviews</span>
+            </div>
+            <div class="dress-actions">
+              <button class="btn-view" onclick="viewDressDetails('${dress._id}')">View</button>
+              <button class="btn-tryon" onclick="startTryOn('${dress._id}')">Try-On</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function displayPagination(pages, currentPage) {
+      const container = document.getElementById('paginationContainer');
+      let html = '';
+
+      if (currentPage > 1) {
+        html += `<button onclick="loadDresses(${currentPage - 1})">← Previous</button>`;
+      }
+
+      for (let i = 1; i <= Math.min(pages, 5); i++) {
+        const active = i === currentPage ? 'active' : '';
+        html += `<button class="${active}" onclick="loadDresses(${i})">${i}</button>`;
+      }
+
+      if (currentPage < pages) {
+        html += `<button onclick="loadDresses(${currentPage + 1})">Next →</button>`;
+      }
+
+      container.innerHTML = html;
+      container.style.display = 'flex';
+    }
+
+    function applyFilters() {
+      selectedFilters.category = document.getElementById('categoryFilter').value;
+      selectedFilters.maxPrice = document.getElementById('priceFilter').value;
+      document.getElementById('priceValue').textContent = `$0 - $${selectedFilters.maxPrice}`;
+      currentPage = 1;
+      loadDresses(1);
+    }
+
+    function toggleFilter(element, filterType) {
+      element.classList.toggle('active');
+      const value = element.dataset.value;
+
+      if (filterType === 'color') {
+        const index = selectedFilters.colors.indexOf(value);
+        if (index > -1) {
+          selectedFilters.colors.splice(index, 1);
+        } else {
+          selectedFilters.colors = [value]; // Only one color at a time
+        }
+      } else if (filterType === 'size') {
+        const index = selectedFilters.sizes.indexOf(value);
+        if (index > -1) {
+          selectedFilters.sizes.splice(index, 1);
+        } else {
+          selectedFilters.sizes = [value]; // Only one size at a time
+        }
+      }
+
+      applyFilters();
+    }
+
+    function searchDresses() {
+      selectedFilters.search = document.getElementById('searchInput').value;
+      currentPage = 1;
+      loadDresses(1);
+    }
+
+    function viewDressDetails(dressId) {
+      window.location.href = `/dress-details?id=${dressId}`;
+    }
+
+    function startTryOn(dressId) {
+      if (!token) {
+        window.location.href = '/login';
+        return;
+      }
+      window.location.href = `/virtual-tryon?dressId=${dressId}`;
+    }
+
+    // Initialize
+    loadFeaturedDresses();
+    loadDresses(1);
+  </script>
+</body>
+</html>

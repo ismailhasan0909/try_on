@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advanced Virtual Try-On - Perfect Fit</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .header {
+      text-align: center;
+      color: white;
+      margin-bottom: 40px;
+    }
+
+    .header h1 {
+      font-size: 36px;
+      margin-bottom: 10px;
+    }
+
+    .header p {
+      font-size: 16px;
+      opacity: 0.9;
+    }
+
+    .main-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+      margin-bottom: 30px;
+    }
+
+    .panel {
+      background: white;
+      border-radius: 12px;
+      padding: 25px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .panel h2 {
+      color: #333;
+      margin-bottom: 20px;
+      font-size: 20px;
+      border-bottom: 2px solid #667eea;
+      padding-bottom: 10px;
+    }
+
+    .upload-area {
+      border: 3px dashed #667eea;
+      border-radius: 8px;
+      padding: 30px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      margin-bottom: 20px;
+    }
+
+    .upload-area:hover {
+      border-color: #764ba2;
+      background: #f8f9ff;
+    }
+
+    .upload-area input[type="file"] {
+      display: none;
+    }
+
+    .upload-icon {
+      font-size: 48px;
+      margin-bottom: 10px;
+    }
+
+    .upload-label {
+      color: #333;
+      font-weight: 600;
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    .upload-hint {
+      color: #999;
+      font-size: 13px;
+    }
+
+    .image-preview {
+      width: 100%;
+      height: 300px;
+      background: #f5f5f5;
+      border-radius: 8px;
+      margin-bottom: 15px;
+      overflow: hidden;
+      display: none;
+      position: relative;
+    }
+
+    .image-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .processing-info {
+      background: #e3f2fd;
+      border-left: 4px solid #667eea;
+      padding: 12px;
+      border-radius: 4px;
+      font-size: 13px;
+      color: #1565c0;
+      margin-bottom: 15px;
+      display: none;
+    }
+
+    .controls-section {
+      background: #f9f9f9;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .control-group {
+      margin-bottom: 15px;
+    }
+
+    .control-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .control-label {
+      display: block;
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .slider {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: #ddd;
+      outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #667eea;
+      cursor: pointer;
+      box-shadow: 0 2px 5px rgba(102, 126, 234, 0.4);
+    }
+
+    .slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #667eea;
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 2px 5px rgba(102, 126, 234, 0.4);
+    }
+
+    .control-value {
+      display: inline-block;
+      background: #667eea;
+      color: white;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      margin-left: 10px;
+      font-weight: 600;
+    }
+
+    .result-section {
+      background: #f5f5f5;
+      border-radius: 8px;
+      padding: 0;
+      overflow: hidden;
+      min-height: 400px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas {
+      display: block;
+      max-width: 100%;
+      max-height: 600px;
+      margin: auto;
+    }
+
+    .canvas-placeholder {
+      color: #999;
+      text-align: center;
+      width: 100%;
+      padding: 40px 20px;
+    }
+
+    .buttons-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .btn {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .btn-primary {
+      background: #667eea;
+      color: white;
+      grid-column: 1 / 3;
+    }
+
+    .btn-primary:hover {
+      background: #5568d3;
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-primary:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-secondary {
+      background: #f0f0f0;
+      color: #333;
+    }
+
+    .btn-secondary:hover {
+      background: #e0e0e0;
+    }
+
+    .status-message {
+      padding: 12px 15px;
+      border-radius: 6px;
+      margin-bottom: 15px;
+      font-size: 13px;
+      display: none;
+      animation: slideDown 0.3s ease;
+    }
+
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .status-message.success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+      display: block;
+    }
+
+    .status-message.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+      display: block;
+    }
+
+    .status-message.info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border: 1px solid #bee5eb;
+      display: block;
+    }
+
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 40px;
+    }
+
+    .spinner {
+      border: 4px solid #f0f0f0;
+      border-top: 4px solid #667eea;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 15px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .loading.active {
+      display: block;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      border-bottom: 2px solid #eee;
+    }
+
+    .tab {
+      padding: 10px 20px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      color: #999;
+      font-weight: 600;
+      border-bottom: 3px solid transparent;
+      transition: all 0.3s;
+    }
+
+    .tab.active {
+      color: #667eea;
+      border-bottom-color: #667eea;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    .extraction-preview {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .preview-item {
+      background: #f5f5f5;
+      border-radius: 6px;
+      overflow: hidden;
+      min-height: 200px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .preview-item canvas, .preview-item img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .preview-label {
+      font-size: 12px;
+      color: #666;
+      margin-top: 8px;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    @media (max-width: 768px) {
+      .main-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .buttons-group {
+        grid-template-columns: 1fr;
+      }
+
+      .btn-primary {
+        grid-column: 1;
+      }
+
+      .header h1 {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>✨ Advanced Virtual Try-On</h1>
+      <p>Perfect Dress Fitting Technology</p>
+    </div>
+
+    <div class="main-layout">
+      <!-- Left Panel: Input & Controls -->
+      <div class="panel">
+        <h2>📸 Upload Images</h2>
+
+        <!-- Body Image -->
+        <div>
+          <div class="upload-area" id="bodyUploadArea">
+            <div class="upload-icon">👤</div>
+            <span class="upload-label">Body Photo</span>
+            <span class="upload-hint">Click to upload a clear body photo</span>
+            <input type="file" id="bodyInput" accept="image/*">
+          </div>
+          <div class="image-preview" id="bodyPreview">
+            <img id="bodyImg" alt="Body preview">
+          </div>
+          <div class="processing-info" id="bodyInfo"></div>
+        </div>
+
+        <!-- Dress Image -->
+        <div>
+          <div class="upload-area" id="dressUploadArea">
+            <div class="upload-icon">👗</div>
+            <span class="upload-label">Dress Photo</span>
+            <span class="upload-hint">Click to upload dress (white/transparent background)</span>
+            <input type="file" id="dressInput" accept="image/*">
+          </div>
+          <div class="image-preview" id="dressPreview">
+            <img id="dressImg" alt="Dress preview">
+          </div>
+          <div class="processing-info" id="dressInfo"></div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls-section" id="controlsSection" style="display: none;">
+          <h3 style="color: #333; margin-bottom: 15px; font-size: 14px;">⚙️ Fine-tune</h3>
+
+          <div class="control-group">
+            <label class="control-label">
+              Position X
+              <span class="control-value" id="posXValue">0</span>
+            </label>
+            <input type="range" min="-100" max="100" value="0" class="slider" id="posX">
+          </div>
+
+          <div class="control-group">
+            <label class="control-label">
+              Position Y
+              <span class="control-value" id="posYValue">0</span>
+            </label>
+            <input type="range" min="-100" max="100" value="0" class="slider" id="posY">
+          </div>
+
+          <div class="control-group">
+            <label class="control-label">
+              Scale
+              <span class="control-value" id="scaleValue">1.0</span>
+            </label>
+            <input type="range" min="0.5" max="2" step="0.1" value="1" class="slider" id="scale">
+          </div>
+
+          <div class="control-group">
+            <label class="control-label">
+              Opacity
+              <span class="control-value" id="opacityValue">100%</span>
+            </label>
+            <input type="range" min="0" max="1" step="0.05" value="1" class="slider" id="opacity">
+          </div>
+        </div>
+
+        <!-- Buttons -->
+        <div class="buttons-group">
+          <button class="btn btn-primary" id="generateBtn" disabled>Generate Try-On</button>
+          <button class="btn btn-secondary" id="resetBtn">Reset</button>
+          <button class="btn btn-secondary" id="downloadBtn" style="display: none;">⬇️ Download</button>
+        </div>
+      </div>
+
+      <!-- Right Panel: Result -->
+      <div class="panel">
+        <h2>👗 Result Preview</h2>
+        
+        <div class="status-message" id="statusMessage"></div>
+
+        <div class="loading" id="loadingIndicator">
+          <div class="spinner"></div>
+          <p>Processing images...</p>
+        </div>
+
+        <div class="result-section" id="resultSection">
+          <canvas id="resultCanvas" style="display: none;"></canvas>
+          <div class="canvas-placeholder" id="placeholder">
+            Upload both images to see the result
+          </div>
+        </div>
+
+        <!-- Tabs for Advanced View -->
+        <div class="tabs" id="advancedTabs" style="display: none; margin-top: 20px;">
+          <button class="tab active" data-tab="result">Result</button>
+          <button class="tab" data-tab="extraction">Extraction</button>
+          <button class="tab" data-tab="analysis">Analysis</button>
+        </div>
+
+        <div class="tab-content active" id="resultTab">
+          <!-- Result shown above -->
+        </div>
+
+        <div class="tab-content" id="extractionTab" style="margin-top: 20px;">
+          <div class="extraction-preview">
+            <div>
+              <div class="preview-item">
+                <canvas id="bodyMaskCanvas"></canvas>
+              </div>
+              <div class="preview-label">Body Segmentation</div>
+            </div>
+            <div>
+              <div class="preview-item">
+                <canvas id="dressExtractCanvas"></canvas>
+              </div>
+              <div class="preview-label">Dress Extraction</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-content" id="analysisTab" style="margin-top: 20px;">
+          <div id="analysisInfo" style="font-size: 13px; line-height: 1.8; color: #666;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State management
+    const state = {
+      bodyImage: null,
+      dressImage: null,
+      bodyCanvas: null,
+      dressCanvas: null,
+      bodyMask: null,
+      dressExtract: null,
+      bodyKeypoints: null,
+      currentResult: null
+    };
+
+    // UI Elements
+    const bodyInput = document.getElementById('bodyInput');
+    const dressInput = document.getElementById('dressInput');
+    const generateBtn = document.getElementById('generateBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const statusMessage = document.getElementById('statusMessage');
+    const loadingIndicator = document.getElementById('loadingIndicator');
+    const resultCanvas = document.getElementById('resultCanvas');
+    const placeholder = document.getElementById('placeholder');
+
+    // Control sliders
+    const posXSlider = document.getElementById('posX');
+    const posYSlider = document.getElementById('posY');
+    const scaleSlider = document.getElementById('scale');
+    const opacitySlider = document.getElementById('opacity');
+
+    // Event listeners
+    document.getElementById('bodyUploadArea').addEventListener('click', () => bodyInput.click());
+    document.getElementById('dressUploadArea').addEventListener('click', () => dressInput.click());
+
+    bodyInput.addEventListener('change', handleBodyUpload);
+    dressInput.addEventListener('change', handleDressUpload);
+    generateBtn.addEventListener('click', generateTryOn);
+    resetBtn.addEventListener('click', resetAll);
+    downloadBtn.addEventListener('click', downloadResult);
+
+    [posXSlider, posYSlider, scaleSlider, opacitySlider].forEach(slider => {
+      slider.addEventListener('input', handleControlChange);
+    });
+
+    // Tab switching
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const tabName = tab.dataset.tab;
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(tabName + 'Tab').classList.add('active');
+      });
+    });
+
+    // File upload handlers
+    function handleBodyUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          state.bodyImage = img;
+          document.getElementById('bodyImg').src = img.src;
+          document.getElementById('bodyPreview').style.display = 'block';
+          showStatus(`✓ Body image loaded (${img.width}×${img.height})`, 'success');
+          checkReadiness();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleDressUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          state.dressImage = img;
+          document.getElementById('dressImg').src = img.src;
+          document.getElementById('dressPreview').style.display = 'block';
+          showStatus(`✓ Dress image loaded (${img.width}×${img.height})`, 'success');
+          checkReadiness();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function checkReadiness() {
+      const ready = state.bodyImage && state.dressImage;
+      generateBtn.disabled = !ready;
+      if (ready) {
+        showStatus('Ready! Click "Generate Try-On" to start', 'info');
+      }
+    }
+
+    // Main processing function
+    async function generateTryOn() {
+      if (!state.bodyImage || !state.dressImage) {
+        showStatus('Please upload both images', 'error');
+        return;
+      }
+
+      showLoading(true);
+      showStatus('Processing images...', 'info');
+
+      try {
+        // Step 1: Segment body from image
+        showStatus('Step 1: Analyzing body...', 'info');
+        const bodyMask = segmentBody(state.bodyImage);
+        state.bodyMask = bodyMask;
+        state.bodyKeypoints = detectBodyKeypoints(bodyMask, state.bodyImage);
+
+        // Step 2: Extract dress from image
+        showStatus('Step 2: Extracting dress...', 'info');
+        const dressExtract = extractDress(state.dressImage);
+        state.dressExtract = dressExtract;
+
+        // Step 3: Create result canvas
+        showStatus('Step 3: Fitting dress...', 'info');
+        const resultCtx = createResultCanvas();
+
+        // Step 4: Overlay dress on body
+        overlayDressOptimized(resultCtx, state.bodyKeypoints);
+
+        state.currentResult = resultCanvas.toDataURL('image/png');
+
+        // Show result
+        resultCanvas.style.display = 'block';
+        placeholder.style.display = 'none';
+        document.getElementById('controlsSection').style.display = 'block';
+        downloadBtn.style.display = 'inline-block';
+        document.getElementById('advancedTabs').style.display = 'flex';
+
+        showStatus('✓ Try-on generated successfully!', 'success');
+      } catch (error) {
+        console.error('Error:', error);
+        showStatus('Error: ' + error.message, 'error');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // Body segmentation algorithm
+    function segmentBody(image) {
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+
+      // Draw image
+      ctx.drawImage(image, 0, 0);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imageData.data;
+
+      // Create mask
+      const mask = ctx.createImageData(canvas.width, canvas.height);
+      const maskData = mask.data;
+
+      // Detect body pixels (non-white, non-uniform background)
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const a = data[i + 3];
+
+        // Check if pixel is likely body (not white/light background)
+        const brightness = (r + g + b) / 3;
+        const isForeground = brightness < 200 && a > 200;
+
+        if (isForeground) {
+          maskData[i] = 255;     // R
+          maskData[i + 1] = 255; // G
+          maskData[i + 2] = 255; // B
+          maskData[i + 3] = 255; // A
+        } else {
+          maskData[i + 3] = 0;   // Transparent
+        }
+      }
+
+      ctx.putImageData(mask, 0, 0);
+      return canvas;
+    }
+
+    // Detect body keypoints
+    function detectBodyKeypoints(maskCanvas, originalImage) {
+      const ctx = maskCanvas.getContext('2d');
+      const imageData = ctx.getImageData(0, 0, maskCanvas.width, maskCanvas.height);
+      const data = imageData.data;
+
+      let top = maskCanvas.height;
+      let bottom = 0;
+      let left = maskCanvas.width;
+      let right = 0;
+
+      // Find body bounds
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] > 0) {
+          const pixelIndex = i / 4;
+          const y = Math.floor(pixelIndex / maskCanvas.width);
+          const x = pixelIndex % maskCanvas.width;
+
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y);
+          left = Math.min(left, x);
+          right = Math.max(right, x);
+        }
+      }
+
+      const width = right - left;
+      const height = bottom - top;
+      const centerX = left + width / 2;
+
+      return {
+        top, bottom, left, right, width, height, centerX,
+        shoulder: top + height * 0.15,
+        chest: top + height * 0.3,
+        waist: top + height * 0.45,
+        hips: top + height * 0.55,
+        thighs: top + height * 0.7,
+        knees: top + height * 0.85,
+        ankle: bottom
+      };
+    }
+
+    // Extract dress from background
+    function extractDress(image) {
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+
+      ctx.drawImage(image, 0, 0);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imageData.data;
+
+      // Remove white/light background
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const a = data[i + 3];
+
+        const brightness = (r + g + b) / 3;
+
+        // If pixel is white/light or has low alpha, make it transparent
+        if (brightness > 220 || a < 50) {
+          data[i + 3] = 0;
+        }
+      }
+
+      ctx.putImageData(imageData, 0, 0);
+      return canvas;
+    }
+
+    // Create result canvas
+    function createResultCanvas() {
+      resultCanvas.width = state.bodyImage.width;
+      resultCanvas.height = state.bodyImage.height;
+      const ctx = resultCanvas.getContext('2d');
+
+      // Draw original body image
+      ctx.drawImage(state.bodyImage, 0, 0);
+
+      return ctx;
+    }
+
+    // Optimized dress overlay
+    function overlayDressOptimized(ctx, keypoints) {
+      const posX = parseInt(posXSlider.value);
+      const posY = parseInt(posYSlider.value);
+      const scale = parseFloat(scaleSlider.value);
+      const opacity = parseFloat(opacitySlider.value);
+
+      // Get dress canvas with extracted dress
+      const dressCtx = state.dressExtract.getContext('2d');
+      const dressImageData = dressCtx.getImageData(0, 0, state.dressExtract.width, state.dressExtract.height);
+
+      // Calculate dress dimensions
+      const bodyWidth = keypoints.width;
+      const shoulderWidth = bodyWidth * 0.9;
+      let dressWidth = shoulderWidth * scale * 1.1;
+
+      const dressAspectRatio = state.dressImage.height / state.dressImage.width;
+      const dressHeight = dressWidth * dressAspectRatio;
+
+      // Position dress
+      const dressX = keypoints.centerX - dressWidth / 2 + posX;
+      const dressY = keypoints.shoulder + posY;
+
+      // Apply transformations
+      ctx.save();
+      ctx.globalAlpha = opacity;
+      ctx.globalCompositeOperation = 'multiply';
+
+      // Draw dress
+      ctx.drawImage(state.dressExtract, dressX, dressY, dressWidth, dressHeight);
+
+      // Add shadow
+      ctx.globalAlpha = opacity * 0.2;
+      ctx.globalCompositeOperation = 'darken';
+      const shadowGradient = ctx.createLinearGradient(dressX, dressY + dressHeight - 40, dressX, dressY + dressHeight);
+      shadowGradient.addColorStop(0, 'rgba(0,0,0,0)');
+      shadowGradient.addColorStop(1, 'rgba(0,0,0,0.6)');
+      ctx.fillStyle = shadowGradient;
+      ctx.fillRect(dressX, dressY + dressHeight - 40, dressWidth, 40);
+
+      ctx.restore();
+
+      // Store analysis info
+      document.getElementById('analysisInfo').innerHTML = `
+        <strong>📊 Analysis Results:</strong><br>
+        Body Height: ${keypoints.height}px<br>
+        Body Width: ${keypoints.width}px<br>
+        Dress Width: ${Math.round(dressWidth)}px<br>
+        Dress Height: ${Math.round(dressHeight)}px<br>
+        Shoulder Position: ${Math.round(keypoints.shoulder)}px<br>
+        Scale Applied: ${scale.toFixed(2)}x<br>
+        Opacity: ${Math.round(opacity * 100)}%
+      `;
+    }
+
+    // Control change handler
+    function handleControlChange(e) {
+      const id = e.target.id;
+      const value = e.target.value;
+
+      if (id === 'posX') document.getElementById('posXValue').textContent = value;
+      if (id === 'posY') document.getElementById('posYValue').textContent = value;
+      if (id === 'scale') document.getElementById('scaleValue').textContent = parseFloat(value).toFixed(1);
+      if (id === 'opacity') document.getElementById('opacityValue').textContent = Math.round(value * 100) + '%';
+
+      if (state.currentResult && state.bodyKeypoints) {
+        const ctx = createResultCanvas();
+        overlayDressOptimized(ctx, state.bodyKeypoints);
+        state.currentResult = resultCanvas.toDataURL('image/png');
+      }
+    }
+
+    // Download result
+    function downloadResult() {
+      if (!state.currentResult) {
+        showStatus('No result to download', 'error');
+        return;
+      }
+
+      const link = document.createElement('a');
+      link.href = state.currentResult;
+      link.download = 'virtual-tryon-' + Date.now() + '.png';
+      link.click();
+
+      showStatus('✓ Downloaded!', 'success');
+    }
+
+    // Reset all
+    function resetAll() {
+      bodyInput.value = '';
+      dressInput.value = '';
+      state.bodyImage = null;
+      state.dressImage = null;
+      state.currentResult = null;
+
+      document.getElementById('bodyPreview').style.display = 'none';
+      document.getElementById('dressPreview').style.display = 'none';
+      resultCanvas.style.display = 'none';
+      placeholder.style.display = 'block';
+      document.getElementById('controlsSection').style.display = 'none';
+      downloadBtn.style.display = 'none';
+      document.getElementById('advancedTabs').style.display = 'none';
+
+      generateBtn.disabled = true;
+
+      posXSlider.value = 0;
+      posYSlider.value = 0;
+      scaleSlider.value = 1;
+      opacitySlider.value = 1;
+
+      showStatus('Reset complete', 'info');
+    }
+
+    // Utility functions
+    function showStatus(message, type = 'info') {
+      statusMessage.textContent = message;
+      statusMessage.className = 'status-message ' + type;
+
+      if (type === 'error' || type === 'success') {
+        setTimeout(() => {
+          statusMessage.className = 'status-message';
+        }, 5000);
+      }
+    }
+
+    function showLoading(show) {
+      loadingIndicator.classList.toggle('active', show);
+    }
+
+    // Initial message
+    showStatus('Upload body and dress photos to get started', 'info');
+  </script>
+</body>
+</html>

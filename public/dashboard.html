@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .dashboard-content {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px;
+      margin-top: 30px;
+    }
+
+    .card {
+      background: white;
+      padding: 25px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      text-align: center;
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    }
+
+    .card-icon {
+      font-size: 40px;
+      margin-bottom: 15px;
+    }
+
+    .card h3 {
+      margin: 15px 0;
+      color: #333;
+    }
+
+    .card p {
+      color: #666;
+      margin-bottom: 15px;
+      font-size: 14px;
+    }
+
+    .card a {
+      display: inline-block;
+      padding: 10px 20px;
+      background: #667eea;
+      color: white;
+      text-decoration: none;
+      border-radius: 5px;
+      transition: background 0.3s;
+    }
+
+    .card a:hover {
+      background: #5568d3;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="dashboard-box">
+      <div class="dashboard-header">
+        <h2>Welcome, <span id="userName">User</span>!</h2>
+        <button id="logoutBtn" class="btn btn-danger">Logout</button>
+      </div>
+
+      <div class="user-info">
+        <h3>Your Information</h3>
+        <p><strong>Name:</strong> <span id="userNameDisplay">-</span></p>
+        <p><strong>Email:</strong> <span id="userEmailDisplay">-</span></p>
+        <p><strong>Role:</strong> <span id="userRoleDisplay">-</span></p>
+        <p><strong>Member Since:</strong> <span id="userDateDisplay">-</span></p>
+      </div>
+
+      <div class="dashboard-content">
+        <div class="card">
+          <div class="card-icon">👤</div>
+          <h3>My Profile</h3>
+          <p>View and edit your profile, manage photos</p>
+          <a href="/profile">Go to Profile</a>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">�</div>
+          <h3>Dress Gallery</h3>
+          <p>Browse and try-on dresses</p>
+          <a href="/gallery">View Gallery</a>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">�📸</div>
+          <h3>Take Photo</h3>
+          <p>Use your computer camera to capture photos</p>
+          <a href="/camera">Open Camera</a>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">✏️</div>
+          <h3>Photo Editor</h3>
+          <p>Edit and enhance your try-on photos</p>
+          <a href="/photo-editor">Open Editor</a>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">✨</div>
+          <h3>Real Virtual Try-On</h3>
+          <p>Upload dress & body photos to see the fit</p>
+          <a href="/real-tryon">Try Real Try-On</a>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">🎯</div>
+          <h3>Advanced Try-On</h3>
+          <p>Perfect dress fitting with image extraction</p>
+          <a href="/advanced-tryon">Perfect Fit</a>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">🧬</div>
+          <h3>Try-On v2 (Pose-Based)</h3>
+          <p>Landmark-based dress placement</p>
+          <a href="/advanced-tryon-v2">Try v2</a>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">🔐</div>
+          <h3>Forgot Password</h3>
+          <p>Reset your password</p>
+          <a href="/forgot-password">Reset Password</a>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">ℹ️</div>
+          <h3>About</h3>
+          <p>Learn more about this app</p>
+          <a href="#" onclick="showAbout()">Learn More</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Check if user is logged in
+    const token = localStorage.getItem('token');
+    const user = JSON.parse(localStorage.getItem('user'));
+
+    if (!token || !user) {
+      window.location.href = '/login';
+    }
+
+    // Display user information
+    document.getElementById('userName').textContent = user.name;
+    document.getElementById('userNameDisplay').textContent = user.name;
+    document.getElementById('userEmailDisplay').textContent = user.email;
+    document.getElementById('userRoleDisplay').textContent = user.role || 'User';
+    document.getElementById('userDateDisplay').textContent = new Date().toLocaleDateString();
+
+    // Logout functionality
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
+    });
+
+    function showAbout() {
+      alert('Justice - Authentication & Photo Management App\n\nFeatures:\n✓ User Registration & Login\n✓ Password Reset\n✓ User Profiles\n✓ Photo Upload & Capture\n✓ Photo Editing with Crop & Filters\n✓ Background Removal\n✓ Role-Based Access Control');
+    }
+  </script>
+</body>
+</html>

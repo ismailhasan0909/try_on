@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Try-On System Diagnostics</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .section {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .section h2 {
+            margin-top: 0;
+            color: #333;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 10px;
+        }
+        .status-ok {
+            color: #28a745;
+            font-weight: bold;
+        }
+        .status-error {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        .status-warning {
+            color: #ffc107;
+            font-weight: bold;
+        }
+        .log-item {
+            padding: 8px;
+            margin: 5px 0;
+            background: #f9f9f9;
+            border-left: 3px solid #007bff;
+            font-size: 12px;
+            font-family: monospace;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .test-area {
+            border: 2px dashed #ccc;
+            padding: 20px;
+            text-align: center;
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Try-On System Diagnostics</h1>
+
+    <div class="section">
+        <h2>📋 System Status</h2>
+        <div id="systemStatus"></div>
+    </div>
+
+    <div class="section">
+        <h2>📦 Service Classes</h2>
+        <div id="serviceStatus"></div>
+    </div>
+
+    <div class="section">
+        <h2>🎯 MediaPipe Pose</h2>
+        <div id="mediapipeStatus"></div>
+    </div>
+
+    <div class="section">
+        <h2>📝 Upload Test</h2>
+        <div class="test-area">
+            <input type="file" id="testFile" accept="image/*" />
+            <button onclick="testFileUpload()">Test Upload</button>
+            <div id="uploadTestResult"></div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>📊 Console Logs</h2>
+        <button onclick="clearLogs()">Clear Logs</button>
+        <div id="consoleLogs"></div>
+    </div>
+
+    <script src="/services/poseDetectionService.js"></script>
+    <script src="/services/garmentPlacementService.js"></script>
+    <script src="/services/imageRenderService.js"></script>
+    <script src="/services/TryOnOrchestrator.js"></script>
+
+    <script>
+        const logs = [];
+        
+        // Override console.log
+        const originalLog = console.log;
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            logs.push({type: 'log', message: args.map(a => String(a)).join(' ')});
+            updateLogs();
+        };
+
+        const originalError = console.error;
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            logs.push({type: 'error', message: args.map(a => String(a)).join(' ')});
+            updateLogs();
+        };
+
+        function updateLogs() {
+            const logsDiv = document.getElementById('consoleLogs');
+            logsDiv.innerHTML = logs.map(log => 
+                `<div class="log-item" style="border-left-color: ${log.type === 'error' ? '#dc3545' : '#007bff'};">
+                    [${log.type.toUpperCase()}] ${log.message}
+                </div>`
+            ).join('');
+        }
+
+        function clearLogs() {
+            logs.length = 0;
+            updateLogs();
+        }
+
+        function testFileUpload() {
+            const fileInput = document.getElementById('testFile');
+            const file = fileInput.files[0];
+            const result = document.getElementById('uploadTestResult');
+
+            if (!file) {
+                result.innerHTML = '<span class="status-warning">⚠️ No file selected</span>';
+                return;
+            }
+
+            result.innerHTML = '<span style="color: #666;">📂 Processing file: ' + file.name + '</span>';
+
+            const reader = new FileReader();
+            reader.onerror = (e) => {
+                result.innerHTML = '<span class="status-error">❌ FileReader error: ' + e.message + '</span>';
+            };
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onerror = (err) => {
+                    result.innerHTML = '<span class="status-error">❌ Image loading error</span>';
+                };
+                img.onload = () => {
+                    result.innerHTML = '<span class="status-ok">✓ File uploaded successfully!</span><br/>' +
+                        'Size: ' + img.width + ' x ' + img.height + ' pixels';
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function checkStatus() {
+            const systemDiv = document.getElementById('systemStatus');
+            const serviceDiv = document.getElementById('serviceStatus');
+            const mediapipeDiv = document.getElementById('mediapipeStatus');
+
+            // Check window object
+            systemDiv.innerHTML = `<span class="status-ok">✓ Browser loaded</span><br/>
+                Window available: <span class="status-ok">✓ Yes</span>`;
+
+            // Check service classes
+            let serviceHtml = '';
+            const services = ['PoseDetectionService', 'GarmentPlacementService', 'ImageRenderService', 'TryOnOrchestrator'];
+            services.forEach(service => {
+                const exists = window[service] !== undefined;
+                serviceHtml += `<div style="margin: 8px 0;">
+                    <strong>${service}</strong>: 
+                    <span class="status-${exists ? 'ok' : 'error'}">
+                        ${exists ? '✓ Loaded' : '✗ Not found'}
+                    </span>
+                </div>`;
+            });
+            serviceDiv.innerHTML = serviceHtml;
+
+            // Check MediaPipe
+            const poseExists = window.Pose !== undefined;
+            let poseHtml = `<div style="margin: 8px 0;">
+                MediaPipe Pose: 
+                <span class="status-${poseExists ? 'ok' : 'warning'}">
+                    ${poseExists ? '✓ Loaded' : '⚠️ Not yet loaded (loads on demand)'}
+                </span>
+            </div>`;
+            mediapipeDiv.innerHTML = poseHtml;
+
+            // Log service status
+            if (window.PoseDetectionService) {
+                console.log('✓ PoseDetectionService class exists');
+            } else {
+                console.error('✗ PoseDetectionService class NOT found');
+            }
+        }
+
+        // Check on load
+        window.addEventListener('load', () => {
+            console.log('🚀 Diagnostics page loaded');
+            setTimeout(checkStatus, 100);
+            setTimeout(checkStatus, 500);
+            setTimeout(checkStatus, 1000);
+        });
+    </script>
+</body>
+</html>

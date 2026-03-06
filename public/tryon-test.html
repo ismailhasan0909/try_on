@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advanced Virtual Try-On v2 - Testing</title>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f5f5;
+      padding: 20px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .panel {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .upload-box {
+      border: 3px dashed #667eea;
+      border-radius: 8px;
+      padding: 30px;
+      text-align: center;
+      cursor: pointer;
+      background: #f9f9f9;
+    }
+    .upload-box:hover {
+      background: #f0f0f0;
+    }
+    .upload-box input {
+      display: none;
+    }
+    .preview {
+      width: 100%;
+      max-height: 300px;
+      background: #f0f0f0;
+      border-radius: 6px;
+      margin-top: 15px;
+      overflow: hidden;
+    }
+    .preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .status {
+      margin: 15px 0;
+      padding: 12px;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    .status.success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+    .status.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+    .status.info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border: 1px solid #bee5eb;
+    }
+    button {
+      background: #667eea;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 16px;
+      margin-top: 15px;
+      width: 100%;
+    }
+    button:hover {
+      background: #5568d3;
+    }
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    .console {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      padding: 15px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 12px;
+      max-height: 300px;
+      overflow-y: auto;
+      margin-top: 15px;
+    }
+    .console-log { color: #d4d4d4; }
+    .console-error { color: #f48771; }
+    .console-success { color: #7ec699; }
+    .console-warn { color: #ce9178; }
+  </style>
+</head>
+<body>
+  <h1>Advanced Try-On System - Testing</h1>
+  
+  <div class="status info">
+    💡 This is a simplified testing interface. Upload images and click "Test Try-On" to debug the system.
+  </div>
+
+  <div class="container">
+    <!-- Body Image Upload -->
+    <div class="panel">
+      <h2>👤 Body Image</h2>
+      <div class="upload-box" id="bodyUploadBox">
+        <div>📸 Click to upload body image</div>
+        <div style="font-size: 12px; color: #666; margin-top: 8px;">or drag and drop</div>
+        <input type="file" id="bodyInput" accept="image/*">
+      </div>
+      <div id="bodyPreview" class="preview" style="display: none;">
+        <img id="bodyImg" alt="Body preview">
+      </div>
+      <div id="bodyStatus"></div>
+    </div>
+
+    <!-- Garment Image Upload -->
+    <div class="panel">
+      <h2>👗 Garment Image</h2>
+      <div class="upload-box" id="garmentUploadBox">
+        <div>📸 Click to upload garment image</div>
+        <div style="font-size: 12px; color: #666; margin-top: 8px;">or drag and drop</div>
+        <input type="file" id="garmentInput" accept="image/*">
+      </div>
+      <div id="garmentPreview" class="preview" style="display: none;">
+        <img id="garmentImg" alt="Garment preview">
+      </div>
+      <div id="garmentStatus"></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top: 20px;">
+    <h2>🚀 Try-On Engine</h2>
+    <button id="testBtn" disabled>▶️ Test Try-On</button>
+    <div id="testStatus"></div>
+    <canvas id="resultCanvas" style="width: 100%; max-width: 500px; border: 1px solid #ddd; margin-top: 15px; display: none;"></canvas>
+  </div>
+
+  <div class="panel" style="margin-top: 20px;">
+    <h2>📊 System Logs</h2>
+    <button onclick="clearLogs()" style="background: #999;">🗑️ Clear Logs</button>
+    <div class="console" id="console"></div>
+  </div>
+
+  <!-- Service Scripts -->
+  <script src="/services/poseDetectionService.js"></script>
+  <script src="/services/garmentPlacementService.js"></script>
+  <script src="/services/imageRenderService.js"></script>
+  <script src="/services/TryOnOrchestrator.js"></script>
+
+  <script>
+    const logs = [];
+    const state = {
+      bodyImage: null,
+      garmentImage: null,
+      orchestrator: null
+    };
+
+    // Enhanced logging
+    const originalLog = console.log;
+    const originalError = console.error;
+    
+    console.log = function(...args) {
+      originalLog.apply(console, args);
+      addLog('log', args.join(' '));
+    };
+    
+    console.error = function(...args) {
+      originalError.apply(console, args);
+      addLog('error', args.join(' '));
+    };
+
+    function addLog(type, message) {
+      const timestamp = new Date().toLocaleTimeString();
+      logs.push({ type, message, timestamp });
+      renderLogs();
+    }
+
+    function renderLogs() {
+      const console_el = document.getElementById('console');
+      console_el.innerHTML = logs.map(log => {
+        const className = `console-${log.type}`;
+        return `<div class="${className}">[${log.timestamp}] ${log.message}</div>`;
+      }).join('\n');
+      console_el.scrollTop = console_el.scrollHeight;
+    }
+
+    function clearLogs() {
+      logs.length = 0;
+      renderLogs();
+    }
+
+    // Upload handlers
+    const bodyUploadBox = document.getElementById('bodyUploadBox');
+    const bodyInput = document.getElementById('bodyInput');
+    const garmentUploadBox = document.getElementById('garmentUploadBox');
+    const garmentInput = document.getElementById('garmentInput');
+    const testBtn = document.getElementById('testBtn');
+
+    bodyUploadBox.addEventListener('click', () => {
+      console.log('Body upload box clicked');
+      bodyInput.click();
+    });
+
+    garmentUploadBox.addEventListener('click', () => {
+      console.log('Garment upload box clicked');
+      garmentInput.click();
+    });
+
+    bodyInput.addEventListener('change', (e) => {
+      console.log('Body input changed, files:', e.target.files.length);
+      handleBodyUpload(e);
+    });
+
+    garmentInput.addEventListener('change', (e) => {
+      console.log('Garment input changed, files:', e.target.files.length);
+      handleGarmentUpload(e);
+    });
+
+    function handleBodyUpload(e) {
+      const file = e.target.files[0];
+      if (!file) {
+        console.warn('No body file selected');
+        return;
+      }
+
+      console.log('Processing body file:', file.name, file.size, 'bytes');
+      const reader = new FileReader();
+
+      reader.onerror = () => {
+        console.error('FileReader error for body image');
+        document.getElementById('bodyStatus').innerHTML = '<div class="status error">❌ Error reading file</div>';
+      };
+
+      reader.onload = (event) => {
+        console.log('FileReader loaded, creating image');
+        const img = new Image();
+
+        img.onerror = () => {
+          console.error('Image failed to load');
+          document.getElementById('bodyStatus').innerHTML = '<div class="status error">❌ Invalid image format</div>';
+        };
+
+        img.onload = () => {
+          console.log('Body image loaded:', img.width + 'x' + img.height);
+          state.bodyImage = img;
+          document.getElementById('bodyImg').src = img.src;
+          document.getElementById('bodyPreview').style.display = 'block';
+          document.getElementById('bodyStatus').innerHTML = `<div class="status success">✓ Loaded (${img.width}×${img.height})</div>`;
+          checkReady();
+        };
+
+        img.src = event.target.result;
+      };
+
+      reader.readAsDataURL(file);
+    }
+
+    function handleGarmentUpload(e) {
+      const file = e.target.files[0];
+      if (!file) {
+        console.warn('No garment file selected');
+        return;
+      }
+
+      console.log('Processing garment file:', file.name, file.size, 'bytes');
+      const reader = new FileReader();
+
+      reader.onerror = () => {
+        console.error('FileReader error for garment image');
+        document.getElementById('garmentStatus').innerHTML = '<div class="status error">❌ Error reading file</div>';
+      };
+
+      reader.onload = (event) => {
+        console.log('FileReader loaded, creating image');
+        const img = new Image();
+
+        img.onerror = () => {
+          console.error('Image failed to load');
+          document.getElementById('garmentStatus').innerHTML = '<div class="status error">❌ Invalid image format</div>';
+        };
+
+        img.onload = () => {
+          console.log('Garment image loaded:', img.width + 'x' + img.height);
+          state.garmentImage = img;
+          document.getElementById('garmentImg').src = img.src;
+          document.getElementById('garmentPreview').style.display = 'block';
+          document.getElementById('garmentStatus').innerHTML = `<div class="status success">✓ Loaded (${img.width}×${img.height})</div>`;
+          checkReady();
+        };
+
+        img.src = event.target.result;
+      };
+
+      reader.readAsDataURL(file);
+    }
+
+    function checkReady() {
+      const ready = state.bodyImage && state.garmentImage;
+      testBtn.disabled = !ready;
+      if (ready) {
+        console.log('✓ System ready - both images loaded');
+      }
+    }
+
+    testBtn.addEventListener('click', async () => {
+      console.log('=== Starting Try-On Test ===');
+      const testStatus = document.getElementById('testStatus');
+      
+      try {
+        // Check if classes are available
+        console.log('Checking service classes...');
+        console.log('- PoseDetectionService:', typeof PoseDetectionService);
+        console.log('- GarmentPlacementService:', typeof GarmentPlacementService);
+        console.log('- ImageRenderService:', typeof ImageRenderService);
+        console.log('- TryOnOrchestrator:', typeof TryOnOrchestrator);
+
+        if (typeof PoseDetectionService === 'undefined') {
+          throw new Error('PoseDetectionService not loaded');
+        }
+
+        console.log('Initializing orchestrator...');
+        const canvas = document.getElementById('resultCanvas');
+        state.orchestrator = new TryOnOrchestrator();
+        const initialized = await state.orchestrator.initialize(canvas);
+        console.log('Orchestrator initialized:', initialized);
+
+        if (!initialized) {
+          throw new Error('Failed to initialize orchestrator');
+        }
+
+        console.log('Loading body image...');
+        state.orchestrator.loadBodyImage(state.bodyImage);
+
+        console.log('Loading garment image...');
+        state.orchestrator.loadGarmentImage(state.garmentImage);
+
+        console.log('Executing try-on...');
+        const result = await state.orchestrator.executeTryOn({
+          garmentType: 'dress'
+        });
+
+        console.log('Try-on result:', result);
+        testStatus.innerHTML = '<div class="status success">✓ Try-on completed successfully!</div>';
+        document.getElementById('resultCanvas').style.display = 'block';
+
+      } catch (error) {
+        console.error('Try-on failed:', error.message, error.stack);
+        testStatus.innerHTML = `<div class="status error">❌ Error: ${error.message}</div>`;
+      }
+    });
+
+    // Initialize on load
+    window.addEventListener('load', () => {
+      console.log('Page loaded');
+      console.log('MediaPipe Pose available:', typeof window.Pose !== 'undefined');
+      console.log('Checking service scripts...');
+      
+      // Give scripts time to load (increased timeout)
+      setTimeout(() => {
+        console.log('Service classes status:');
+        console.log('- PoseDetectionService:', typeof window.PoseDetectionService !== 'undefined' ? '✓' : '✗');
+        console.log('- GarmentPlacementService:', typeof window.GarmentPlacementService !== 'undefined' ? '✓' : '✗');
+        console.log('- ImageRenderService:', typeof window.ImageRenderService !== 'undefined' ? '✓' : '✗');
+        console.log('- TryOnOrchestrator:', typeof window.TryOnOrchestrator !== 'undefined' ? '✓' : '✗');
+      }, 2000);
+    });
+  </script>
+</body>
+</html>

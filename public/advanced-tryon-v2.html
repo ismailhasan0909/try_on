@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Advanced Virtual Try-On v2 - Pose-Based</title>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1500px;
+      margin: 0 auto;
+    }
+
+    .header {
+      text-align: center;
+      color: white;
+      margin-bottom: 30px;
+    }
+
+    .header h1 {
+      font-size: 32px;
+      margin-bottom: 5px;
+    }
+
+    .header p {
+      opacity: 0.9;
+      font-size: 14px;
+    }
+
+    .breadcrumb {
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 12px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    .panel {
+      background: white;
+      border-radius: 12px;
+      padding: 25px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .panel-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #667eea;
+    }
+
+    .section {
+      margin-bottom: 25px;
+    }
+
+    .section:last-child {
+      margin-bottom: 0;
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+      display: block;
+    }
+
+    /* Upload Areas */
+    .upload-box {
+      border: 3px dashed #667eea;
+      border-radius: 8px;
+      padding: 30px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      margin-bottom: 15px;
+    }
+
+    .upload-box:hover {
+      border-color: #764ba2;
+      background: #f8f9ff;
+    }
+
+    .upload-box input[type="file"] {
+      display: none;
+    }
+
+    .upload-icon {
+      font-size: 40px;
+      margin-bottom: 10px;
+    }
+
+    .upload-text {
+      color: #333;
+      font-weight: 500;
+      margin-bottom: 5px;
+    }
+
+    .upload-hint {
+      color: #999;
+      font-size: 12px;
+    }
+
+    .image-preview {
+      width: 100%;
+      max-height: 250px;
+      background: #f5f5f5;
+      border-radius: 6px;
+      overflow: hidden;
+      display: none;
+      margin-bottom: 10px;
+    }
+
+    .image-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    /* Controls */
+    .control-group {
+      margin-bottom: 15px;
+    }
+
+    .control-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #666;
+      margin-bottom: 6px;
+    }
+
+    .control-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .slider {
+      flex: 1;
+      height: 6px;
+      border-radius: 3px;
+      background: #ddd;
+      outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #667eea;
+      cursor: pointer;
+      box-shadow: 0 2px 5px rgba(102, 126, 234, 0.4);
+    }
+
+    .slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #667eea;
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 2px 5px rgba(102, 126, 234, 0.4);
+    }
+
+    .control-value {
+      min-width: 45px;
+      text-align: right;
+      background: #f0f0f0;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    /* Result Canvas */
+    .result-wrapper {
+      background: #f5f5f5;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 400px;
+      position: relative;
+    }
+
+    #resultCanvas {
+      max-width: 100%;
+      max-height: 600px;
+      display: none;
+    }
+
+    .result-placeholder {
+      color: #999;
+      text-align: center;
+      padding: 40px 20px;
+    }
+
+    /* Status & Progress */
+    .status-message {
+      padding: 12px 15px;
+      border-radius: 6px;
+      margin-bottom: 15px;
+      font-size: 12px;
+      display: none;
+      animation: slideDown 0.3s ease;
+    }
+
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .status-message.show {
+      display: block;
+    }
+
+    .status-message.success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+
+    .status-message.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+
+    .status-message.info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border: 1px solid #bee5eb;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 4px;
+      background: #ddd;
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 10px;
+      display: none;
+    }
+
+    .progress-bar.active {
+      display: block;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #667eea, #764ba2);
+      width: 0%;
+      transition: width 0.3s;
+    }
+
+    .progress-text {
+      font-size: 11px;
+      color: #999;
+      margin-bottom: 5px;
+    }
+
+    /* Buttons */
+    .button-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .btn {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .btn-primary {
+      background: #667eea;
+      color: white;
+      grid-column: 1 / 3;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #5568d3;
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-primary:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: #f0f0f0;
+      color: #333;
+    }
+
+    .btn-secondary:hover {
+      background: #e0e0e0;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 10px;
+      border-bottom: 2px solid #eee;
+      margin-bottom: 20px;
+    }
+
+    .tab {
+      padding: 10px 15px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      color: #999;
+      font-size: 12px;
+      font-weight: 600;
+      border-bottom: 3px solid transparent;
+      transition: all 0.3s;
+    }
+
+    .tab.active {
+      color: #667eea;
+      border-bottom-color: #667eea;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* Info Box */
+    .info-box {
+      background: #f0f5ff;
+      border-left: 4px solid #667eea;
+      padding: 12px 15px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #333;
+      line-height: 1.6;
+    }
+
+    .info-label {
+      display: inline-block;
+      background: #667eea;
+      color: white;
+      padding: 2px 6px;
+      border-radius: 3px;
+      margin-right: 5px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    /* Loading */
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 30px;
+    }
+
+    .loading.active {
+      display: block;
+    }
+
+    .spinner {
+      border: 4px solid #f0f0f0;
+      border-top-color: #667eea;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 15px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 1024px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .button-group {
+        grid-template-columns: 1fr;
+      }
+
+      .btn-primary {
+        grid-column: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🎯 Advanced Virtual Try-On v2</h1>
+      <p>Pose-Based Body Landmark Detection</p>
+      <div class="breadcrumb">Powered by MediaPipe Pose</div>
+    </div>
+
+    <div class="main-grid">
+      <!-- Left Panel: Inputs & Controls -->
+      <div class="panel">
+        <div class="panel-title">📸 Upload & Configure</div>
+
+        <!-- Body Image -->
+        <div class="section">
+          <span class="section-label">1. Body Photo</span>
+          <div class="upload-box" id="bodyUploadBox">
+            <div class="upload-icon">👤</div>
+            <div class="upload-text">Click to upload</div>
+            <div class="upload-hint">Clear photo of a person from front</div>
+            <input type="file" id="bodyInput" accept="image/*">
+          </div>
+          <div class="image-preview" id="bodyPreview">
+            <img id="bodyImg" alt="Body preview">
+          </div>
+        </div>
+
+        <!-- Garment Image -->
+        <div class="section">
+          <span class="section-label">2. Garment Photo</span>
+          <div class="upload-box" id="dressUploadBox">
+            <div class="upload-icon">👗</div>
+            <div class="upload-text">Click to upload</div>
+            <div class="upload-hint">Transparent PNG preferred (white/transparent background)</div>
+            <input type="file" id="garmentInput" accept="image/*">
+          </div>
+          <div class="image-preview" id="garmentPreview">
+            <img id="garmentImg" alt="Garment preview">
+          </div>
+        </div>
+
+        <!-- Garment Type -->
+        <div class="section" id="garmentTypeSection" style="display: none;">
+          <span class="section-label">Garment Type</span>
+          <div class="control-group">
+            <select id="garmentType" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px;">
+              <option value="dress">👗 Dress</option>
+              <option value="top">👔 Top</option>
+              <option value="shirt">👕 Shirt</option>
+              <option value="jacket">🧥 Jacket</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Fine-Tuning Controls -->
+        <div class="section" id="controlsSection" style="display: none;">
+          <span class="section-label">⚙️ Fine-Tune Adjustments</span>
+
+          <div class="control-group">
+            <label>Offset X</label>
+            <div class="control-row">
+              <input type="range" id="offsetX" min="-100" max="100" value="0" class="slider">
+              <span class="control-value" id="offsetXValue">0</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>Offset Y</label>
+            <div class="control-row">
+              <input type="range" id="offsetY" min="-100" max="100" value="0" class="slider">
+              <span class="control-value" id="offsetYValue">0</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>Scale Width</label>
+            <div class="control-row">
+              <input type="range" id="scaleWidth" min="0.5" max="2" step="0.1" value="1" class="slider">
+              <span class="control-value" id="scaleWidthValue">1.0x</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>Scale Height</label>
+            <div class="control-row">
+              <input type="range" id="scaleHeight" min="0.5" max="2" step="0.1" value="1" class="slider">
+              <span class="control-value" id="scaleHeightValue">1.0x</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>Rotation</label>
+            <div class="control-row">
+              <input type="range" id="rotation" min="-15" max="15" step="1" value="0" class="slider">
+              <span class="control-value" id="rotationValue">0°</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>Opacity</label>
+            <div class="control-row">
+              <input type="range" id="opacity" min="0.3" max="1" step="0.05" value="1" class="slider">
+              <span class="control-value" id="opacityValue">100%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status & Progress -->
+        <div id="statusMessage" class="status-message"></div>
+        <div class="progress-bar" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-text" id="progressText"></div>
+
+        <!-- Buttons -->
+        <div class="button-group">
+          <button id="generateBtn" class="btn btn-primary" disabled>Generate Try-On</button>
+          <button id="resetBtn" class="btn btn-secondary">Reset</button>
+          <button id="downloadBtn" class="btn btn-secondary" style="display: none;">⬇️ Download</button>
+        </div>
+      </div>
+
+      <!-- Right Panel: Result -->
+      <div class="panel">
+        <div class="panel-title">👗 Result & Visualization</div>
+
+        <div class="tabs">
+          <button class="tab active" data-tab="result">Result</button>
+          <button class="tab" data-tab="pose">Pose</button>
+          <button class="tab" data-tab="metrics">Metrics</button>
+        </div>
+
+        <!-- Result Tab -->
+        <div id="resultTab" class="tab-content active">
+          <div class="result-wrapper">
+            <div class="loading" id="loadingIndicator">
+              <div class="spinner"></div>
+              <p>Processing...</p>
+            </div>
+            <canvas id="resultCanvas"></canvas>
+            <div class="result-placeholder" id="resultPlaceholder">
+              Upload both images and click "Generate Try-On"
+            </div>
+          </div>
+        </div>
+
+        <!-- Pose Tab -->
+        <div id="poseTab" class="tab-content">
+          <div class="result-wrapper">
+            <canvas id="poseCanvas"></canvas>
+          </div>
+          <div class="info-box" style="margin-top: 15px;">
+            <span class="info-label">INFO</span>
+            Shows detected body landmarks and keypoints
+          </div>
+        </div>
+
+        <!-- Metrics Tab -->
+        <div id="metricsTab" class="tab-content">
+          <div id="metricsContent" style="font-size: 12px; line-height: 1.8; color: #666;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Services Scripts -->
+  <script src="/services/poseDetectionService.js"></script>
+  <script src="/services/garmentPlacementService.js"></script>
+  <script src="/services/imageRenderService.js"></script>
+  <script src="/services/TryOnOrchestrator.js"></script>
+
+  <script>
+    // State
+    let orchestrator = null;
+    const state = {
+      bodyImage: null,
+      garmentImage: null,
+      isReady: false,
+      isProcessing: false
+    };
+
+    // UI Elements
+    const bodyInput = document.getElementById('bodyInput');
+    const garmentInput = document.getElementById('garmentInput');
+    const bodyUploadBox = document.getElementById('bodyUploadBox');
+    const dressUploadBox = document.getElementById('dressUploadBox');
+    const generateBtn = document.getElementById('generateBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const statusMessage = document.getElementById('statusMessage');
+    const progressBar = document.getElementById('progressBar');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+    const resultCanvas = document.getElementById('resultCanvas');
+    const poseCanvas = document.getElementById('poseCanvas');
+    const resultPlaceholder = document.getElementById('resultPlaceholder');
+    const loadingIndicator = document.getElementById('loadingIndicator');
+    const controlsSection = document.getElementById('controlsSection');
+    const garmentTypeSection = document.getElementById('garmentTypeSection');
+
+    // Control sliders
+    const controls = {
+      offsetX: document.getElementById('offsetX'),
+      offsetY: document.getElementById('offsetY'),
+      scaleWidth: document.getElementById('scaleWidth'),
+      scaleHeight: document.getElementById('scaleHeight'),
+      rotation: document.getElementById('rotation'),
+      opacity: document.getElementById('opacity'),
+      garmentType: document.getElementById('garmentType')
+    };
+
+    const valueDisplays = {
+      offsetX: document.getElementById('offsetXValue'),
+      offsetY: document.getElementById('offsetYValue'),
+      scaleWidth: document.getElementById('scaleWidthValue'),
+      scaleHeight: document.getElementById('scaleHeightValue'),
+      rotation: document.getElementById('rotationValue'),
+      opacity: document.getElementById('opacityValue')
+    };
+
+    // Initialize on page load
+    window.addEventListener('load', async () => {
+      showStatus('Initializing try-on system...', 'info');
+
+      try {
+        // Check if MediaPipe is loaded
+        let attempts = 0;
+        const maxAttempts = 100; // 100 * 500ms = 50 seconds max
+        while (!window.Pose && attempts < maxAttempts) {
+          console.log(`Waiting for MediaPipe libraries to load... (${attempts + 1}/${maxAttempts})`);
+          await new Promise(resolve => setTimeout(resolve, 500));
+          attempts++;
+        }
+
+        if (!window.Pose) {
+          throw new Error('MediaPipe Pose library failed to load. Please check your internet connection.');
+        }
+
+        orchestrator = new TryOnOrchestrator();
+        const initialized = await orchestrator.initialize(resultCanvas);
+
+        if (initialized) {
+          showStatus('✓ System ready! Upload images to get started.', 'success');
+        } else {
+          showStatus('✗ Failed to initialize pose detection. Please refresh the page.', 'error');
+        }
+      } catch (error) {
+        showStatus('✗ Initialization error: ' + error.message, 'error');
+        console.error('Init error:', error);
+      }
+
+      // Setup event listeners
+      setupEventListeners();
+    });
+
+    function setupEventListeners() {
+      // Upload boxes - with error handling
+      bodyUploadBox.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        bodyInput.click();
+        return false;
+      });
+
+      dressUploadBox.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        garmentInput.click();
+        return false;
+      });
+
+      // File inputs
+      bodyInput.addEventListener('change', (e) => {
+        console.log('Body input changed');
+        handleBodyUpload(e);
+      }, false);
+
+      garmentInput.addEventListener('change', (e) => {
+        console.log('Garment input changed');
+        handleGarmentUpload(e);
+      }, false);
+
+      // Buttons
+      generateBtn.addEventListener('click', generateTryOn);
+      resetBtn.addEventListener('click', resetAll);
+      downloadBtn.addEventListener('click', downloadResult);
+
+      // Control sliders
+      Object.keys(controls).forEach(key => {
+        if (key !== 'garmentType') {
+          controls[key].addEventListener('input', handleControlChange);
+        }
+      });
+
+      controls.garmentType.addEventListener('change', () => {
+        if (state.isReady && !state.isProcessing) {
+          generateTryOn();
+        }
+      });
+
+      // Tabs
+      document.querySelectorAll('.tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          const tabName = tab.dataset.tab;
+          switchTab(tabName);
+        });
+      });
+
+      // Orchestrator listeners
+      if (orchestrator) {
+        orchestrator.on('onProgress', (data) => {
+          updateProgress(data);
+        });
+
+        orchestrator.on('onError', (data) => {
+          showStatus(data.message, 'error');
+        });
+
+        orchestrator.on('onStateChange', (data) => {
+          console.log('State updated:', data);
+        });
+      }
+    }
+
+    function handleBodyUpload(e) {
+      const file = e.target.files[0];
+      console.log('Body upload handler called with file:', file);
+      if (!file) {
+        console.warn('No file selected for body');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onerror = () => {
+        console.error('FileReader error for body image');
+        showStatus('Error reading body image file', 'error');
+      };
+      reader.onload = (event) => {
+        console.log('FileReader onload, creating image element');
+        const img = new Image();
+        img.onerror = () => {
+          console.error('Image onerror for body');
+          showStatus('Error loading body image', 'error');
+        };
+        img.onload = () => {
+          console.log('Body image loaded:', img.width, 'x', img.height);
+          state.bodyImage = img;
+          document.getElementById('bodyImg').src = img.src;
+          document.getElementById('bodyPreview').style.display = 'block';
+          if (orchestrator) {
+            orchestrator.loadBodyImage(img);
+          }
+          showStatus(`✓ Body image loaded (${img.width}×${img.height})`, 'success');
+          checkReadiness();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleGarmentUpload(e) {
+      const file = e.target.files[0];
+      console.log('Garment upload handler called with file:', file);
+      if (!file) {
+        console.warn('No file selected for garment');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onerror = () => {
+        console.error('FileReader error for garment image');
+        showStatus('Error reading garment image file', 'error');
+      };
+      reader.onload = (event) => {
+        console.log('FileReader onload, creating image element');
+        const img = new Image();
+        img.onerror = () => {
+          console.error('Image onerror for garment');
+          showStatus('Error loading garment image', 'error');
+        };
+        img.onload = () => {
+          console.log('Garment image loaded:', img.width, 'x', img.height);
+          state.garmentImage = img;
+          document.getElementById('garmentImg').src = img.src;
+          document.getElementById('garmentPreview').style.display = 'block';
+          if (orchestrator) {
+            orchestrator.loadGarmentImage(img);
+          }
+          showStatus(`✓ Garment image loaded (${img.width}×${img.height})`, 'success');
+          checkReadiness();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function checkReadiness() {
+      state.isReady = state.bodyImage && state.garmentImage;
+      generateBtn.disabled = !state.isReady;
+      controlsSection.style.display = state.isReady ? 'block' : 'none';
+      garmentTypeSection.style.display = state.isReady ? 'block' : 'none';
+    }
+
+    async function generateTryOn() {
+      if (!state.isReady) {
+        showStatus('Please upload both images', 'error');
+        return;
+      }
+
+      state.isProcessing = true;
+      generateBtn.disabled = true;
+      loadingIndicator.classList.add('active');
+      resultPlaceholder.style.display = 'none';
+
+      const options = {
+        garmentType: controls.garmentType.value,
+        garmentWidth: state.garmentImage.width,
+        garmentHeight: state.garmentImage.height,
+        offsetX: parseInt(controls.offsetX.value),
+        offsetY: parseInt(controls.offsetY.value),
+        scaleWidth: parseFloat(controls.scaleWidth.value),
+        scaleHeight: parseFloat(controls.scaleHeight.value),
+        rotation: parseFloat(controls.rotation.value) * Math.PI / 180, // Convert to radians
+        opacity: parseFloat(controls.opacity.value),
+        showKeypoints: false,
+        showGarmentBounds: false
+      };
+
+      const result = await orchestrator.executeTryOn(options);
+
+      if (result.success) {
+        resultCanvas.style.display = 'block';
+        downloadBtn.style.display = 'inline-block';
+
+        // Display metrics
+        if (result.metrics) {
+          displayMetrics(result.metrics, result.placement);
+        }
+
+        // Render pose overlay
+        const poseOverlayCanvas = orchestrator.renderPoseOverlay();
+        if (poseOverlayCanvas) {
+          const poseCtx = poseCanvas.getContext('2d');
+          poseCanvas.width = poseOverlayCanvas.width;
+          poseCanvas.height = poseOverlayCanvas.height;
+          poseCtx.drawImage(poseOverlayCanvas, 0, 0);
+        }
+
+        showStatus('✓ Try-on generated successfully!', 'success');
+      } else {
+        showStatus('Error: ' + result.error, 'error');
+        resultPlaceholder.style.display = 'block';
+      }
+
+      loadingIndicator.classList.remove('active');
+      state.isProcessing = false;
+      generateBtn.disabled = false;
+    }
+
+    function handleControlChange(e) {
+      const id = e.target.id;
+      const value = e.target.value;
+
+      switch (id) {
+        case 'offsetX':
+          valueDisplays.offsetX.textContent = value;
+          break;
+        case 'offsetY':
+          valueDisplays.offsetY.textContent = value;
+          break;
+        case 'scaleWidth':
+          valueDisplays.scaleWidth.textContent = parseFloat(value).toFixed(1) + 'x';
+          break;
+        case 'scaleHeight':
+          valueDisplays.scaleHeight.textContent = parseFloat(value).toFixed(1) + 'x';
+          break;
+        case 'rotation':
+          valueDisplays.rotation.textContent = value + '°';
+          break;
+        case 'opacity':
+          valueDisplays.opacity.textContent = Math.round(value * 100) + '%';
+          break;
+      }
+
+      // Re-render if we have a result
+      if (state.isReady && !state.isProcessing) {
+        generateTryOn();
+      }
+    }
+
+    function displayMetrics(metrics, placement) {
+      const content = `
+        <strong style="display: block; margin-bottom: 10px;">📊 Body Metrics:</strong>
+        Shoulder Width: ${Math.round(metrics.shoulderWidth)}px<br>
+        Torso Height: ${Math.round(metrics.torsoHeight)}px<br>
+        Hip Width: ${Math.round(metrics.hipWidth)}px<br>
+        Shoulder Confidence: ${(metrics.shoulderConfidence * 100).toFixed(0)}%<br>
+        Hip Confidence: ${(metrics.hipConfidence * 100).toFixed(0)}%<br>
+        <br>
+        <strong style="display: block; margin-bottom: 10px;">👕 Garment Placement:</strong>
+        Position: ${Math.round(placement.x)}, ${Math.round(placement.y)}<br>
+        Size: ${Math.round(placement.width)} × ${Math.round(placement.height)}px<br>
+        Rotation: ${(placement.rotation * 180 / Math.PI).toFixed(1)}°<br>
+        Aligned To: ${placement.alignedTo.join(', ')}<br>
+      `;
+      document.getElementById('metricsContent').innerHTML = content;
+    }
+
+    function switchTab(tabName) {
+      // Update active tab button
+      document.querySelectorAll('.tab').forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.tab === tabName);
+      });
+
+      // Update active content
+      document.querySelectorAll('.tab-content').forEach(content => {
+        content.classList.remove('active');
+      });
+      document.getElementById(tabName + 'Tab').classList.add('active');
+    }
+
+    function downloadResult() {
+      const dataUrl = orchestrator.exportAsDataURL();
+      if (!dataUrl) {
+        showStatus('No result to download', 'error');
+        return;
+      }
+
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = 'virtual-tryon-' + Date.now() + '.png';
+      link.click();
+
+      showStatus('✓ Image downloaded!', 'success');
+    }
+
+    function resetAll() {
+      state.bodyImage = null;
+      state.garmentImage = null;
+      state.isReady = false;
+
+      bodyInput.value = '';
+      garmentInput.value = '';
+      document.getElementById('bodyPreview').style.display = 'none';
+      document.getElementById('garmentPreview').style.display = 'none';
+
+      resultCanvas.style.display = 'none';
+      poseCanvas.style.display = 'none';
+      resultPlaceholder.style.display = 'block';
+      downloadBtn.style.display = 'none';
+      controlsSection.style.display = 'none';
+      garmentTypeSection.style.display = 'none';
+
+      // Reset controls
+      controls.offsetX.value = 0;
+      controls.offsetY.value = 0;
+      controls.scaleWidth.value = 1;
+      controls.scaleHeight.value = 1;
+      controls.rotation.value = 0;
+      controls.opacity.value = 1;
+
+      updateControlValues();
+
+      generateBtn.disabled = true;
+      orchestrator.reset();
+
+      showStatus('Reset complete', 'info');
+    }
+
+    function updateControlValues() {
+      Object.keys(controls).forEach(key => {
+        if (key === 'garmentType') return;
+        const event = new Event('input');
+        controls[key].dispatchEvent(event);
+      });
+    }
+
+    function updateProgress(data) {
+      const steps = data.step || 0;
+      const message = data.message || '';
+      const progress = (steps / 4) * 100;
+
+      progressFill.style.width = progress + '%';
+      progressText.textContent = message;
+    }
+
+    function showStatus(message, type = 'info') {
+      statusMessage.textContent = message;
+      statusMessage.className = 'status-message show ' + type;
+
+      if (type !== 'info') {
+        setTimeout(() => {
+          statusMessage.classList.remove('show');
+        }, 5000);
+      }
+    }
+
+    // Cleanup on unload
+    window.addEventListener('unload', () => {
+      if (orchestrator) orchestrator.dispose();
+    });
+  </script>
+</body>
+</html>

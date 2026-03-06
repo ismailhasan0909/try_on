@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Profile</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .profile-container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    .profile-header {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 30px;
+      margin-bottom: 40px;
+      padding-bottom: 30px;
+      border-bottom: 2px solid #eee;
+    }
+
+    .profile-photo-section {
+      text-align: center;
+    }
+
+    .profile-photo {
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      background: #f0f0f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 15px;
+      color: #999;
+      font-size: 60px;
+    }
+
+    .profile-info {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .profile-info h2 {
+      margin: 0 0 10px 0;
+    }
+
+    .profile-info p {
+      margin: 8px 0;
+      color: #666;
+    }
+
+    .edit-profile-btn {
+      margin-top: 15px;
+      display: inline-block;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 30px;
+      border-bottom: 2px solid #eee;
+    }
+
+    .tab-btn {
+      padding: 12px 20px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      font-size: 16px;
+      color: #666;
+      border-bottom: 3px solid transparent;
+      transition: all 0.3s;
+    }
+
+    .tab-btn.active {
+      color: #667eea;
+      border-bottom-color: #667eea;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    .photos-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 20px;
+    }
+
+    .photo-item {
+      background: #f9f9f9;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      transition: transform 0.3s;
+    }
+
+    .photo-item:hover {
+      transform: translateY(-5px);
+    }
+
+    .photo-item img {
+      width: 100%;
+      height: 200px;
+      object-fit: cover;
+    }
+
+    .photo-info {
+      padding: 15px;
+    }
+
+    .photo-info h4 {
+      margin: 0 0 5px 0;
+      color: #333;
+    }
+
+    .photo-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .photo-actions button {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      background: #667eea;
+      color: white;
+    }
+
+    .photo-actions button:hover {
+      background: #5568d3;
+    }
+
+    .upload-area {
+      border: 2px dashed #667eea;
+      border-radius: 8px;
+      padding: 40px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    .upload-area:hover {
+      background: #f9f9ff;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #999;
+    }
+
+    .empty-state svg {
+      width: 80px;
+      height: 80px;
+      margin-bottom: 20px;
+      opacity: 0.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container profile-container">
+    <div class="dashboard-header" style="margin-bottom: 30px;">
+      <h1>My Profile</h1>
+      <button id="logoutBtn" class="btn btn-danger">Logout</button>
+    </div>
+
+    <div class="profile-header">
+      <div class="profile-photo-section">
+        <div class="profile-photo" id="profilePhotoDisplay">
+          <span id="initialsDisplay">U</span>
+        </div>
+      </div>
+
+      <div class="profile-info">
+        <h2 id="userName">Loading...</h2>
+        <p><strong>Email:</strong> <span id="userEmail">-</span></p>
+        <p><strong>Role:</strong> <span id="userRole" style="text-transform: capitalize;">user</span></p>
+        <p><strong>Member Since:</strong> <span id="memberSince">-</span></p>
+        <p id="userBio" style="font-style: italic; color: #999; margin-top: 15px;"></p>
+
+        <button id="editProfileBtn" class="btn btn-primary edit-profile-btn">Edit Profile</button>
+      </div>
+    </div>
+
+    <!-- Edit Profile Modal -->
+    <div id="editProfileModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; display: flex; align-items: center; justify-content: center;">
+      <div class="form-box" style="max-width: 500px;">
+        <h2>Edit Profile</h2>
+        <form id="editProfileForm">
+          <div class="form-group">
+            <label for="editName">Full Name</label>
+            <input type="text" id="editName" name="name" required>
+          </div>
+          <div class="form-group">
+            <label for="editBio">Bio</label>
+            <textarea id="editBio" name="bio" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-family: inherit;"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+          <button type="button" class="btn btn-secondary" onclick="closeEditModal()" style="background: #f0f0f0; color: #333; border: 1px solid #ddd;">Cancel</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('photos')">My Try-On Photos</button>
+      <button class="tab-btn" onclick="switchTab('upload')">Upload Photo</button>
+      <button class="tab-btn" onclick="window.location.href='/camera'" style="background: none; border: none; cursor: pointer; text-decoration: none; color: #667eea;">📸 Open Camera</button>
+    </div>
+
+    <div id="photos" class="tab-content active">
+      <div id="photosContainer"></div>
+    </div>
+
+    <div id="upload" class="tab-content">
+      <div class="upload-area" id="uploadArea">
+        <h3>Upload or Capture Photo</h3>
+        <p>Click to select a file or drag and drop</p>
+        <input type="file" id="photoInput" accept="image/*" style="display: none;">
+        <button type="button" id="cameraBtn" class="btn btn-secondary" style="margin-top: 10px;">Take Photo with Camera</button>
+      </div>
+      <div id="uploadMessage"></div>
+    </div>
+  </div>
+
+  <!-- Hidden video element for camera capture -->
+  <video id="cameraVideo" style="display: none;" width="640" height="480"></video>
+  <canvas id="captureCanvas" style="display: none;"></canvas>
+
+  <script>
+    const token = localStorage.getItem('token');
+    const user = JSON.parse(localStorage.getItem('user'));
+
+    if (!token || !user) {
+      window.location.href = '/login';
+    }
+
+    // Load profile data
+    async function loadProfile() {
+      try {
+        const response = await fetch('/api/users/profile', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await response.json();
+
+        if (data.success) {
+          displayProfile(data.user, data.photos);
+        }
+      } catch (error) {
+        console.error('Error loading profile:', error);
+      }
+    }
+
+    function displayProfile(userData, photos) {
+      document.getElementById('userName').textContent = userData.name;
+      document.getElementById('userEmail').textContent = userData.email;
+      document.getElementById('userRole').textContent = userData.role;
+      document.getElementById('memberSince').textContent = new Date(userData.createdAt).toLocaleDateString();
+      
+      if (userData.bio) {
+        document.getElementById('userBio').textContent = userData.bio;
+      }
+
+      // Display initials
+      const initials = userData.name.split(' ').map(n => n[0]).join('').toUpperCase();
+      document.getElementById('initialsDisplay').textContent = initials;
+
+      // Display photos
+      displayPhotos(photos);
+    }
+
+    function displayPhotos(photos) {
+      const container = document.getElementById('photosContainer');
+      if (photos.length === 0) {
+        container.innerHTML = '<div class="empty-state"><p>No photos uploaded yet</p></div>';
+        return;
+      }
+
+      container.innerHTML = photos.map(photo => `
+        <div class="photos-grid">
+          <div class="photo-item">
+            <img src="${photo.originalPhotoUrl}" alt="${photo.title}">
+            <div class="photo-info">
+              <h4>${photo.title}</h4>
+              <small>${new Date(photo.uploadedAt).toLocaleDateString()}</small>
+              <div class="photo-actions">
+                <button onclick="deletePhoto('${photo._id}')">Delete</button>
+                <button onclick="removeBackground('${photo._id}')">Remove BG</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function switchTab(tabName) {
+      // Hide all tabs
+      document.querySelectorAll('.tab-content').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+      });
+
+      // Show selected tab
+      document.getElementById(tabName).classList.add('active');
+      event.target.classList.add('active');
+    }
+
+    // Upload functionality
+    document.getElementById('uploadArea').addEventListener('click', () => {
+      document.getElementById('photoInput').click();
+    });
+
+    document.getElementById('photoInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        uploadPhoto(file);
+      }
+    });
+
+    async function uploadPhoto(file) {
+      const formData = new FormData();
+      formData.append('photo', file);
+      formData.append('title', 'My Try-On Photo');
+
+      try {
+        const response = await fetch('/api/photos/upload', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` },
+          body: formData
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          document.getElementById('uploadMessage').innerHTML = '<div class="message success">Photo uploaded successfully!</div>';
+          loadProfile();
+          setTimeout(() => switchTab('photos'), 1500);
+        } else {
+          document.getElementById('uploadMessage').innerHTML = `<div class="message error">${data.message}</div>`;
+        }
+      } catch (error) {
+        document.getElementById('uploadMessage').innerHTML = `<div class="message error">Error: ${error.message}</div>`;
+      }
+    }
+
+    async function deletePhoto(photoId) {
+      if (!confirm('Delete this photo?')) return;
+
+      try {
+        const response = await fetch(`/api/photos/${photoId}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          loadProfile();
+        }
+      } catch (error) {
+        alert('Error deleting photo: ' + error.message);
+      }
+    }
+
+    async function removeBackground(photoId) {
+      try {
+        const response = await fetch(`/api/photos/${photoId}/remove-background`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          alert('Background removal processed!');
+          loadProfile();
+        }
+      } catch (error) {
+        alert('Error: ' + error.message);
+      }
+    }
+
+    // Edit profile
+    document.getElementById('editProfileBtn').addEventListener('click', () => {
+      document.getElementById('editName').value = document.getElementById('userName').textContent;
+      document.getElementById('editBio').value = document.getElementById('userBio').textContent;
+      document.getElementById('editProfileModal').style.display = 'flex';
+    });
+
+    function closeEditModal() {
+      document.getElementById('editProfileModal').style.display = 'none';
+    }
+
+    document.getElementById('editProfileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      try {
+        const response = await fetch('/api/users/profile', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            name: document.getElementById('editName').value,
+            bio: document.getElementById('editBio').value
+          })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          closeEditModal();
+          loadProfile();
+        }
+      } catch (error) {
+        alert('Error updating profile: ' + error.message);
+      }
+    });
+
+    // Camera capture
+    document.getElementById('cameraBtn').addEventListener('click', async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        const video = document.getElementById('cameraVideo');
+        video.srcObject = stream;
+        video.style.display = 'block';
+
+        const canvas = document.getElementById('captureCanvas');
+        const captureBtn = document.createElement('button');
+        captureBtn.textContent = 'Capture Photo';
+        captureBtn.className = 'btn btn-primary';
+        captureBtn.style.marginTop = '10px';
+
+        captureBtn.addEventListener('click', () => {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          canvas.getContext('2d').drawImage(video, 0, 0);
+          
+          canvas.toBlob(blob => {
+            uploadPhoto(blob);
+            stream.getTracks().forEach(track => track.stop());
+            video.style.display = 'none';
+            captureBtn.remove();
+          });
+        });
+
+        document.getElementById('upload').appendChild(captureBtn);
+      } catch (error) {
+        alert('Camera access denied: ' + error.message);
+      }
+    });
+
+    // Logout
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
+    });
+
+    // Load profile on page load
+    loadProfile();
+  </script>
+</body>
+</html>

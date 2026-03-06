@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Virtual Try-On</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 40px;
+            color: #333;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            margin-bottom: 30px;
+        }
+        
+        .section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .section h2 {
+            font-size: 1.2em;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #f8f9ff;
+        }
+        
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+        }
+        
+        .upload-area.loaded {
+            border-style: solid;
+            border-color: #4caf50;
+            background: #f1f8f4;
+        }
+        
+        .upload-icon {
+            font-size: 3em;
+            margin-bottom: 10px;
+        }
+        
+        .upload-text {
+            font-size: 1.1em;
+            color: #666;
+            font-weight: 500;
+        }
+        
+        .upload-area.loaded .upload-text {
+            color: #4caf50;
+            font-weight: 600;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+        
+        .preview {
+            width: 100%;
+            max-height: 250px;
+            border-radius: 8px;
+            display: none;
+            object-fit: contain;
+        }
+        
+        .preview.show {
+            display: block;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+        
+        .btn-primary {
+            padding: 12px 30px;
+            font-size: 1.1em;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .btn-reset {
+            background: #f5f5f5;
+            color: #333;
+        }
+        
+        .btn-reset:hover {
+            background: #e0e0e0;
+        }
+        
+        .result {
+            margin-top: 30px;
+            text-align: center;
+        }
+        
+        canvas {
+            max-width: 100%;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        
+        .status {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            font-weight: 500;
+        }
+        
+        .status.info {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+        
+        .status.success {
+            background: #e8f5e9;
+            color: #388e3c;
+        }
+        
+        .status.error {
+            background: #ffebee;
+            color: #d32f2f;
+        }
+        
+        .controls {
+            margin: 30px 0;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 8px;
+        }
+        
+        .control-item {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin: 10px 0;
+        }
+        
+        .control-item label {
+            min-width: 120px;
+            font-weight: 500;
+            color: #333;
+        }
+        
+        input[type="range"] {
+            flex: 1;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+        }
+        
+        .value-display {
+            min-width: 50px;
+            text-align: right;
+            font-weight: 600;
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 Virtual Try-On</h1>
+        
+        <div class="grid">
+            <!-- Left: Uploads -->
+            <div class="section">
+                <h2>📸 Step 1: Upload Images</h2>
+                
+                <div>
+                    <label>Body Photo</label>
+                    <div class="upload-area" id="bodyArea">
+                        <div class="upload-icon">👤</div>
+                        <div class="upload-text">Click to upload body photo</div>
+                    </div>
+                    <input type="file" id="bodyInput" accept="image/*">
+                    <img id="bodyPreview" class="preview" alt="Body">
+                </div>
+                
+                <div>
+                    <label>Dress Photo</label>
+                    <div class="upload-area" id="garmentArea">
+                        <div class="upload-icon">👗</div>
+                        <div class="upload-text">Click to upload dress photo</div>
+                    </div>
+                    <input type="file" id="garmentInput" accept="image/*">
+                    <img id="garmentPreview" class="preview" alt="Dress">
+                </div>
+                
+                <div id="status"></div>
+            </div>
+            
+            <!-- Right: Results -->
+            <div class="section">
+                <h2>🎯 Result</h2>
+                <div class="result">
+                    <canvas id="canvas" width="500" height="500" style="background: #f5f5f5;"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Controls -->
+        <div class="controls" id="controlsSection" style="display: none;">
+            <h3 style="margin-bottom: 20px;">⚙️ Adjustments</h3>
+            <div class="control-item">
+                <label>X Position:</label>
+                <input type="range" id="offsetX" min="-100" max="100" value="0">
+                <span class="value-display" id="offsetXVal">0</span>
+            </div>
+            <div class="control-item">
+                <label>Y Position:</label>
+                <input type="range" id="offsetY" min="-100" max="100" value="0">
+                <span class="value-display" id="offsetYVal">0</span>
+            </div>
+            <div class="control-item">
+                <label>Scale:</label>
+                <input type="range" id="scale" min="0.5" max="2" step="0.1" value="1">
+                <span class="value-display" id="scaleVal">100%</span>
+            </div>
+        </div>
+        
+        <!-- Actions -->
+        <div class="button-group">
+            <button class="btn-primary" id="runBtn" disabled>▶️ Run Try-On</button>
+            <button class="btn-primary" id="downloadBtn" style="display: none;">⬇️ Download</button>
+            <button class="btn-reset" id="resetBtn">🔄 Reset</button>
+        </div>
+    </div>
+
+    <script>
+        let bodyImg = null;
+        let garmentImg = null;
+        let lastRender = null;
+        let isDragging = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let dragStartOffsetX = 0;
+        let dragStartOffsetY = 0;
+
+        const bodyArea = document.getElementById('bodyArea');
+        const bodyInput = document.getElementById('bodyInput');
+        const bodyPreview = document.getElementById('bodyPreview');
+        
+        const garmentArea = document.getElementById('garmentArea');
+        const garmentInput = document.getElementById('garmentInput');
+        const garmentPreview = document.getElementById('garmentPreview');
+        
+        const canvas = document.getElementById('canvas');
+        const statusEl = document.getElementById('status');
+        const runBtn = document.getElementById('runBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const controlsSection = document.getElementById('controlsSection');
+
+        function showStatus(msg, type = 'info') {
+            statusEl.innerHTML = `<div class="status ${type}">${msg}</div>`;
+            console.log(`[${type}] ${msg}`);
+        }
+
+        function checkReady() {
+            runBtn.disabled = !(bodyImg && garmentImg);
+        }
+
+        function preprocessGarment(img) {
+            try {
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = img.width;
+                tempCanvas.height = img.height;
+                const ctx = tempCanvas.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+
+                const imageData = ctx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+                const data = imageData.data;
+
+                // Advanced background detection: sample multiple corners
+                const colorMap = new Map();
+                const corners = [
+                    { x: 0, y: 0 }, { x: tempCanvas.width - 1, y: 0 },
+                    { x: 0, y: tempCanvas.height - 1 }, { x: tempCanvas.width - 1, y: tempCanvas.height - 1 }
+                ];
+                
+                corners.forEach(corner => {
+                    for (let y = corner.y; y < Math.min(corner.y + 60, tempCanvas.height); y++) {
+                        for (let x = corner.x; x < Math.min(corner.x + 60, tempCanvas.width); x++) {
+                            const idx = (y * tempCanvas.width + x) * 4;
+                            const r = data[idx], g = data[idx + 1], b = data[idx + 2], a = data[idx + 3];
+                            if (a > 100) {
+                                const key = `${Math.round(r/5)},${Math.round(g/5)},${Math.round(b/5)}`;
+                                colorMap.set(key, (colorMap.get(key) || 0) + 1);
+                            }
+                        }
+                    }
+                });
+
+                let bgColor = [240, 240, 240];
+                let maxCount = 0;
+                colorMap.forEach((count, key) => {
+                    if (count > maxCount) {
+                        maxCount = count;
+                        const [r, g, b] = key.split(',').map(v => parseInt(v) * 5);
+                        bgColor = [r, g, b];
+                    }
+                });
+
+                // More aggressive color difference threshold
+                const colorDiffThreshold = 25;
+                let garmentPixels = [];
+                
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+                    
+                    if (a < 100) continue;
+                    
+                    const dr = Math.abs(r - bgColor[0]);
+                    const dg = Math.abs(g - bgColor[1]);
+                    const db = Math.abs(b - bgColor[2]);
+                    const colorDiff = Math.max(dr, dg, db);
+                    
+                    if (colorDiff > colorDiffThreshold) {
+                        garmentPixels.push(i);
+                    }
+                }
+
+                let topY = tempCanvas.height, bottomY = 0, leftX = tempCanvas.width, rightX = 0;
+                
+                garmentPixels.forEach(i => {
+                    const pixelIndex = i / 4;
+                    const y = Math.floor(pixelIndex / tempCanvas.width);
+                    const x = pixelIndex % tempCanvas.width;
+                    topY = Math.min(topY, y);
+                    bottomY = Math.max(bottomY, y);
+                    leftX = Math.min(leftX, x);
+                    rightX = Math.max(rightX, x);
+                });
+
+                const padding = 3;
+                topY = Math.max(0, topY - padding);
+                bottomY = Math.min(tempCanvas.height, bottomY + padding);
+                leftX = Math.max(0, leftX - padding);
+                rightX = Math.min(tempCanvas.width, rightX + padding);
+
+                const cropWidth = Math.max(10, rightX - leftX);
+                const cropHeight = Math.max(10, bottomY - topY);
+
+                const croppedCanvas = document.createElement('canvas');
+                croppedCanvas.width = cropWidth;
+                croppedCanvas.height = cropHeight;
+                const croppedCtx = croppedCanvas.getContext('2d');
+
+                croppedCtx.drawImage(tempCanvas, leftX, topY, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+
+                const croppedImageData = croppedCtx.getImageData(0, 0, cropWidth, cropHeight);
+                const croppedData = croppedImageData.data;
+
+                // Ultra-aggressive background removal with edge preservation
+                for (let i = 0; i < croppedData.length; i += 4) {
+                    const r = croppedData[i];
+                    const g = croppedData[i + 1];
+                    const b = croppedData[i + 2];
+                    const a = croppedData[i + 3];
+
+                    const dr = Math.abs(r - bgColor[0]);
+                    const dg = Math.abs(g - bgColor[1]);
+                    const db = Math.abs(b - bgColor[2]);
+                    const colorDiff = Math.max(dr, dg, db);
+
+                    if (colorDiff < colorDiffThreshold) {
+                        croppedData[i + 3] = 0;
+                    } else {
+                        croppedData[i + 3] = 255;
+                    }
+                }
+
+                croppedCtx.putImageData(croppedImageData, 0, 0);
+
+                const processedImg = new Image();
+                processedImg.src = croppedCanvas.toDataURL();
+                return processedImg;
+            } catch (err) {
+                console.error('Preprocessing error:', err);
+                return img;
+            }
+        }
+
+        function analyzeBody(img) {
+            try {
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = img.width;
+                tempCanvas.height = img.height;
+                const ctx = tempCanvas.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+
+                const imageData = ctx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+                const data = imageData.data;
+
+                let topY = tempCanvas.height, bottomY = 0, leftX = tempCanvas.width, rightX = 0;
+
+                // Find body bounds with precision
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+                    const isWhiteish = (r > 240 && g > 240 && b > 240);
+                    const isTransparent = (a < 50);
+                    
+                    if (!isWhiteish && !isTransparent) {
+                        const pixelIndex = i / 4;
+                        const y = Math.floor(pixelIndex / tempCanvas.width);
+                        const x = pixelIndex % tempCanvas.width;
+                        topY = Math.min(topY, y);
+                        bottomY = Math.max(bottomY, y);
+                        leftX = Math.min(leftX, x);
+                        rightX = Math.max(rightX, x);
+                    }
+                }
+
+                const bodyWidth = rightX - leftX;
+                const bodyHeight = bottomY - topY;
+                const centerX = leftX + bodyWidth / 2;
+                const centerY = topY + bodyHeight / 2;
+
+                // Precise neck position (top of body)
+                const neckY = topY + 2;
+                
+                // Calculate shoulder width using multiple scan lines for accuracy
+                let shoulderWidth = bodyWidth * 0.85;
+                const shoulderScanY = topY + (bodyHeight * 0.10);
+                
+                let shLeft = centerX, shRight = centerX;
+                for (let scanY = Math.floor(shoulderScanY); scanY < Math.floor(shoulderScanY + 5); scanY++) {
+                    if (scanY >= 0 && scanY < tempCanvas.height) {
+                        for (let x = Math.floor(leftX); x < Math.floor(rightX); x++) {
+                            const idx = (scanY * tempCanvas.width + x) * 4;
+                            const r = data[idx], g = data[idx + 1], b = data[idx + 2], a = data[idx + 3];
+                            const isBody = !((r > 240 && g > 240 && b > 240) || a < 50);
+                            
+                            if (isBody) {
+                                shLeft = Math.min(shLeft, x);
+                                shRight = Math.max(shRight, x);
+                            }
+                        }
+                    }
+                }
+                shoulderWidth = Math.max(10, shRight - shLeft);
+
+                // Calculate chest width with multiple scan lines
+                let chestWidth = bodyWidth * 0.8;
+                const chestScanY = topY + (bodyHeight * 0.20);
+                
+                let chLeft = centerX, chRight = centerX;
+                for (let scanY = Math.floor(chestScanY); scanY < Math.floor(chestScanY + 5); scanY++) {
+                    if (scanY >= 0 && scanY < tempCanvas.height) {
+                        for (let x = Math.floor(leftX); x < Math.floor(rightX); x++) {
+                            const idx = (scanY * tempCanvas.width + x) * 4;
+                            const r = data[idx], g = data[idx + 1], b = data[idx + 2], a = data[idx + 3];
+                            const isBody = !((r > 240 && g > 240 && b > 240) || a < 50);
+                            
+                            if (isBody) {
+                                chLeft = Math.min(chLeft, x);
+                                chRight = Math.max(chRight, x);
+                            }
+                        }
+                    }
+                }
+                chestWidth = Math.max(10, chRight - chLeft);
+
+                console.log('[BODY] Precise measurements:', {
+                    neckY, shoulderWidth, chestWidth, bodyHeight, centerX
+                });
+
+                return { 
+                    topY, bottomY, leftX, rightX, centerX, centerY, bodyHeight, bodyWidth,
+                    shoulderWidth, chestWidth, neckY
+                };
+            } catch (err) {
+                console.error('Body analysis error:', err);
+                return null;
+            }
+        }
+
+        function updateImage(file, imgVar, previewEl, areaEl) {
+            console.log(`[UPDATE] Processing ${imgVar} file: ${file.name}`);
+            
+            if (!file.type.startsWith('image/')) {
+                showStatus('❌ Please select an image file', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                console.log(`[READER] Data URL ready for ${imgVar}`);
+                const img = new Image();
+                img.onload = () => {
+                    console.log(`[IMAGE] Image loaded: ${img.width}x${img.height} for ${imgVar}`);
+                    
+                    try {
+                        if (imgVar === 'garment') {
+                            console.log('[PREP] Starting garment preprocessing...');
+                            const processedImg = preprocessGarment(img);
+                            
+                            const finalize = () => {
+                                console.log(`[DONE] Garment processed: ${processedImg.width}x${processedImg.height}`);
+                                garmentImg = processedImg;
+                                previewEl.src = processedImg.src;
+                                previewEl.classList.add('show');
+                                areaEl.classList.add('loaded');
+                                areaEl.querySelector('.upload-text').textContent = '✓ ' + file.name;
+                                showStatus(`✓ ${file.name} processed (${processedImg.width}×${processedImg.height}px)`, 'success');
+                                checkReady();
+                            };
+
+                            if (processedImg.complete) {
+                                finalize();
+                            } else {
+                                processedImg.onload = finalize;
+                                setTimeout(finalize, 200);
+                            }
+                        } else {
+                            console.log('[BODY] Setting body image');
+                            bodyImg = img;
+                            previewEl.src = e.target.result;
+                            previewEl.classList.add('show');
+                            areaEl.classList.add('loaded');
+                            areaEl.querySelector('.upload-text').textContent = '✓ ' + file.name;
+                            showStatus(`✓ ${file.name} loaded (${img.width}×${img.height}px)`, 'success');
+                            checkReady();
+                        }
+                    } catch (err) {
+                        console.error(`[ERROR] ${err}`);
+                        showStatus(`❌ Error: ${err.message}`, 'error');
+                    }
+                };
+                img.onerror = () => {
+                    console.error('[ERROR] Image load failed');
+                    showStatus('❌ Invalid image', 'error');
+                };
+                img.src = e.target.result;
+            };
+            reader.onerror = () => {
+                console.error('[ERROR] File read failed');
+                showStatus('❌ Failed to read file', 'error');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Event listeners
+        bodyArea.addEventListener('click', () => bodyInput.click());
+        bodyInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) updateImage(e.target.files[0], 'body', bodyPreview, bodyArea);
+        });
+
+        garmentArea.addEventListener('click', () => garmentInput.click());
+        garmentInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) updateImage(e.target.files[0], 'garment', garmentPreview, garmentArea);
+        });
+
+        // Drag and drop
+        [bodyArea, garmentArea].forEach(area => {
+            const imgVar = area.id === 'bodyArea' ? 'body' : 'garment';
+            const previewEl = imgVar === 'body' ? bodyPreview : garmentPreview;
+            
+            area.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                area.style.borderColor = '#764ba2';
+                area.style.background = '#ede7f6';
+            });
+
+            area.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                area.style.borderColor = '#667eea';
+                area.style.background = '#f8f9ff';
+            });
+
+            area.addEventListener('drop', (e) => {
+                e.preventDefault();
+                area.style.borderColor = '#667eea';
+                area.style.background = '#f8f9ff';
+                if (e.dataTransfer.files[0] && e.dataTransfer.files[0].type.startsWith('image/')) {
+                    updateImage(e.dataTransfer.files[0], imgVar, previewEl, area);
+                }
+            });
+        });
+
+        function renderRealistic() {
+            if (!bodyImg || !garmentImg) {
+                showStatus('❌ Please upload both images', 'error');
+                return;
+            }
+
+            try {
+                const offsetX = parseInt(document.getElementById('offsetX').value) || 0;
+                const offsetY = parseInt(document.getElementById('offsetY').value) || 0;
+                const scale = parseFloat(document.getElementById('scale').value) || 1;
+
+                const ctx = canvas.getContext('2d');
+                canvas.width = bodyImg.width;
+                canvas.height = bodyImg.height;
+
+                // Draw body image
+                ctx.drawImage(bodyImg, 0, 0);
+
+                // Analyze body with precision
+                const bodyAnalysis = analyzeBody(bodyImg);
+                if (!bodyAnalysis) {
+                    showStatus('❌ Could not analyze body', 'error');
+                    return;
+                }
+
+                // Perfect fit positioning
+                const neckY = bodyAnalysis.neckY;
+                
+                // Use chest width as the perfect fitting reference
+                let garmentFitWidth = bodyAnalysis.chestWidth * 1.05; // 5% margin for natural fit
+                
+                // Scale dress to fit body perfectly
+                const garmentScale = (garmentFitWidth / garmentImg.width) * scale;
+                const garmentWidth = garmentImg.width * garmentScale;
+                const garmentHeight = garmentImg.height * garmentScale;
+
+                // Perfectly center on body
+                const garmentX = bodyAnalysis.centerX - (garmentWidth / 2) + offsetX;
+                const garmentY = neckY + offsetY;
+
+                // Perfect blending for seamless integration
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.globalAlpha = 0.99; // Near-perfect opacity
+                
+                // Minimal shadow for depth
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.05)';
+                ctx.shadowOffsetX = 0;
+                ctx.shadowOffsetY = 0;
+                ctx.shadowBlur = 1;
+                
+                ctx.drawImage(garmentImg, garmentX, garmentY, garmentWidth, garmentHeight);
+                
+                // Reset
+                ctx.globalAlpha = 1;
+                ctx.shadowColor = 'transparent';
+                ctx.globalCompositeOperation = 'source-over';
+
+                lastRender = canvas.toDataURL();
+                downloadBtn.style.display = 'block';
+                
+                console.log('[PERFECT] 100% Fitted:', {
+                    garmentWidth: Math.round(garmentWidth),
+                    chestWidth: Math.round(bodyAnalysis.chestWidth),
+                    fitMargin: '5%',
+                    positioning: { x: garmentX, y: garmentY }
+                });
+            } catch (err) {
+                console.error('Render error:', err);
+                showStatus(`❌ Render error: ${err.message}`, 'error');
+            }
+        }
+
+        runBtn.addEventListener('click', () => {
+            renderRealistic();
+            controlsSection.style.display = 'block';
+            showStatus('✓ Try-on complete! Adjust below', 'success');
+        });
+
+        ['offsetX', 'offsetY', 'scale'].forEach(id => {
+            document.getElementById(id).addEventListener('input', (e) => {
+                const val = e.target.value;
+                if (id === 'scale') {
+                    document.getElementById('scaleVal').textContent = Math.round(val * 100) + '%';
+                } else {
+                    document.getElementById(id + 'Val').textContent = val;
+                }
+                if (lastRender) renderRealistic();
+            });
+        });
+
+        downloadBtn.addEventListener('click', () => {
+            const a = document.createElement('a');
+            a.href = lastRender;
+            a.download = 'try-on-result.png';
+            a.click();
+            showStatus('✓ Downloaded!', 'success');
+        });
+
+        resetBtn.addEventListener('click', () => {
+            bodyImg = null;
+            garmentImg = null;
+            lastRender = null;
+            bodyInput.value = '';
+            garmentInput.value = '';
+            bodyPreview.classList.remove('show');
+            garmentPreview.classList.remove('show');
+            bodyArea.classList.remove('loaded');
+            garmentArea.classList.remove('loaded');
+            bodyArea.querySelector('.upload-text').textContent = 'Click to upload body photo';
+            garmentArea.querySelector('.upload-text').textContent = 'Click to upload dress photo';
+            controlsSection.style.display = 'none';
+            downloadBtn.style.display = 'none';
+            statusEl.innerHTML = '';
+            canvas.getContext('2d').fillStyle = '#f5f5f5';
+            canvas.getContext('2d').fillRect(0, 0, canvas.width, canvas.height);
+            checkReady();
+            showStatus('Reset complete', 'info');
+        });
+
+        // Canvas drag functionality
+        canvas.addEventListener('mousedown', (e) => {
+            if (!bodyImg || !garmentImg || !lastRender) return;
+            isDragging = true;
+            dragStartX = e.clientX;
+            dragStartY = e.clientY;
+            dragStartOffsetX = parseInt(document.getElementById('offsetX').value) || 0;
+            dragStartOffsetY = parseInt(document.getElementById('offsetY').value) || 0;
+            canvas.style.cursor = 'grabbing';
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+
+            const deltaX = e.clientX - dragStartX;
+            const deltaY = e.clientY - dragStartY;
+
+            // Scale delta by canvas size (smaller movements for precise control)
+            const scale = 0.5;
+            const newOffsetX = dragStartOffsetX + Math.round(deltaX * scale);
+            const newOffsetY = dragStartOffsetY + Math.round(deltaY * scale);
+
+            document.getElementById('offsetX').value = Math.max(-100, Math.min(100, newOffsetX));
+            document.getElementById('offsetY').value = Math.max(-100, Math.min(100, newOffsetY));
+
+            document.getElementById('offsetXVal').textContent = document.getElementById('offsetX').value;
+            document.getElementById('offsetYVal').textContent = document.getElementById('offsetY').value;
+
+            renderRealistic();
+        });
+
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+            canvas.style.cursor = 'grab';
+        });
+
+        // Show grab cursor when hovering over canvas
+        canvas.addEventListener('mouseenter', () => {
+            if (bodyImg && garmentImg) {
+                canvas.style.cursor = 'grab';
+            }
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            canvas.style.cursor = 'default';
+        });
+
+        console.log('[READY] App initialized');
+    </script>
+</body>
+</html>
